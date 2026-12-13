@@ -47,14 +47,14 @@ function Test-EventLogHealth {
         -Title ("{0}: {1} Fehler/Warnungen in {2} Tagen" -f $LogName, $total, $script:CtxEventDays) `
         -Detail (Trunc $topText 900) `
         -Evidence ("Top-Ereignis: ID {0} ({1}x) - {2}" -f $groups[0].Id, $groups[0].Count, (Trunc $groups[0].SampleMessage 250)) `
-        -Recommendation 'Details siehe Rohdaten EventLogs\. Haeufige Fehler identifizieren und Ursache beheben.' | Out-Null
+        -Recommendation 'See raw data EventLogs\. Identify frequent errors and fix the cause.' | Out-Null
 }
 
 function Test-ApplicationCrashes {
     $groups = Get-EventGroupSummary -LogName 'Application' -Days $script:CtxEventDays -Level @(1, 2) -IdFilter @(1000, 1001, 1002) -Top 15
     if (@($groups).Count -eq 0) {
         Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-000' -Severity 'OK' `
-            -Title 'Keine Anwendungsabstuerze (ID 1000/1001) im Zeitraum' | Out-Null
+            -Title 'No application crashes (ID 1000/1001) in the period' | Out-Null
         return
     }
     $detail = ($groups | ForEach-Object { "ID {0}: {1}x - {2}" -f $_.Id, $_.Count, $_.SampleMessage }) -join "`n"
@@ -71,7 +71,7 @@ function Test-ApplicationCrashes {
         Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-SAP' -Severity 'HIGH' `
             -Title ("SAP-bezogene Anwendungsabstuerze: {0}" -f $sapHits.Count) `
             -Detail (Trunc (($sapHits | ForEach-Object { $_.SampleMessage }) -join ' | ') 800) `
-            -Recommendation 'SAP Business One Clients/Add-ons pruefen, Add-on-Kompatibilität mit der B1-Version kontrollieren.' | Out-Null
+            -Recommendation 'Check SAP Business One clients/add-ons, verify add-on compatibility with the B1 version.' | Out-Null
     }
 }
 
@@ -79,7 +79,7 @@ function Test-ServiceCrashEvents {
     $groups = Get-EventGroupSummary -LogName 'System' -Days $script:CtxEventDays -Level @(1, 2) -IdFilter @(7000, 7001, 7009, 7011, 7022, 7023, 7024, 7031, 7034) -Top 15
     if (@($groups).Count -eq 0) {
         Add-Finding -Category 'EventLog' -Id 'EVT-SVC-000' -Severity 'OK' `
-            -Title 'Keine Dienststart-/Absturz-Ereignisse (7000-7034) im Zeitraum' | Out-Null
+            -Title 'No service start/crash events (7000-7034) in the period' | Out-Null
         return
     }
     $detail = ($groups | ForEach-Object { "ID {0}: {1}x - {2}" -f $_.Id, $_.Count, $_.SampleMessage }) -join "`n"
@@ -87,7 +87,7 @@ function Test-ServiceCrashEvents {
     Add-Finding -Category 'EventLog' -Id 'EVT-SVC-001' -Severity 'HIGH' `
         -Title ("Dienstprobleme im Ereignisprotokoll: {0} Ereignisgruppen" -f @($groups).Count) `
         -Detail (Trunc $detail 900) `
-        -Recommendation 'Betroffene Dienste identifizieren (7000=Startfehler, 7031/7034=Absturz), Abhaengigkeiten und Dienstkonto pruefen.' | Out-Null
+        -Recommendation 'Identify affected services (7000=start failure, 7031/7034=crash), check dependencies and service account.' | Out-Null
 }
 
 function Test-RebootHistory {
@@ -124,12 +124,12 @@ function Test-SecurityLog {
     $failedCount = ($failed | Measure-Object -Property Count -Sum).Sum
     if ($failedCount -gt 50) {
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-4625' -Severity 'MEDIUM' `
-            -Title ("Viele fehlgeschlagene Anmeldungen: {0} (ID 4625)" -f $failedCount) `
+            -Title ("Many failed logons: {0} (ID 4625)" -f $failedCount) `
             -Detail (Trunc (($failed | ForEach-Object { $_.SampleMessage }) -join ' | ') 700) `
-            -Recommendation 'Quell-PC/IP pruefen: vertippte Passwoerter, alte gemappte Laufwerke, Dienste mit altem Passwort oder Brute-Force.' | Out-Null
+            -Recommendation 'Check source PC/IP: mistyped passwords, old mapped drives, services with old passwords or brute force.' | Out-Null
     } elseif ($failedCount -gt 0) {
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-4625' -Severity 'INFO' `
-            -Title ("Fehlgeschlagene Anmeldungen: {0} (ID 4625)" -f $failedCount) | Out-Null
+            -Title ("Failed logons: {0} (ID 4625)" -f $failedCount) | Out-Null
     }
 
     # Kontosperrungen
@@ -139,7 +139,7 @@ function Test-SecurityLog {
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-4740' -Severity 'MEDIUM' `
             -Title ("Kontosperrungen: {0} (ID 4740)" -f $lockCount) `
             -Detail (Trunc (($lock | ForEach-Object { $_.SampleMessage }) -join ' | ') 700) `
-            -Recommendation 'Sperrursache im Ereignistext (Quellcomputer) pruefen und dort alte Anmeldedaten/Passwoerter bereinigen.' | Out-Null
+            -Recommendation 'Check the lockout cause in the event text (source computer) and clean up old credentials/passwords there.' | Out-Null
     }
 
     # RDP-Anmeldungen (Typ 10)
@@ -156,9 +156,9 @@ function Test-SecurityLog {
     $kerbCount = ($kerb | Measure-Object -Property Count -Sum).Sum
     if ($kerbCount -gt 20) {
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-4771' -Severity 'MEDIUM' `
-            -Title ("Kerberos-Vorauthentifizierung fehlgeschlagen: {0}x (ID 4771)" -f $kerbCount) `
+            -Title ("Kerberos pre-authentication failed: {0}x (ID 4771)" -f $kerbCount) `
             -Detail (Trunc (($kerb | ForEach-Object { $_.SampleMessage }) -join ' | ') 700) `
-            -Recommendation 'Meist Passwortwechsel/Zeitabweichung/alte Anmeldedaten. Zeitsynchronisation und betroffene Konten pruefen.' | Out-Null
+            -Recommendation 'Usually password change/time drift/old credentials. Check time synchronization and affected accounts.' | Out-Null
     }
 }
 
@@ -213,7 +213,7 @@ function Test-WindowsPowerShellLog {
 function Invoke-EventLogChecks {
     Invoke-Check -Category 'EventLog' -Name 'Ereignisprotokoll System' -Script { Test-EventLogHealth -LogName 'System' -Category 'EventLog' -Prefix 'EVT-SYS' }
     Invoke-Check -Category 'EventLog' -Name 'Ereignisprotokoll Application' -Script { Test-EventLogHealth -LogName 'Application' -Category 'EventLog' -Prefix 'EVT-APP' }
-    Invoke-Check -Category 'EventLog' -Name 'Neustart-/Absturzhistorie' -Script { Test-RebootHistory }
+    Invoke-Check -Category 'EventLog' -Name 'Restart / Crash History' -Script { Test-RebootHistory }
     Invoke-Check -Category 'EventLog' -Name 'Anwendungsabstuerze' -Script { Test-ApplicationCrashes }
     Invoke-Check -Category 'EventLog' -Name 'Dienst-Ereignisse' -Script { Test-ServiceCrashEvents }
     Invoke-Check -Category 'EventLog' -Name 'Security-Protokoll' -Script { Test-SecurityLog }

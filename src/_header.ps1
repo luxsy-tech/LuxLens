@@ -1,50 +1,50 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    LuxLens - Windows Diagnose & Reparatur (grafische Anwendung)
+    LuxLens - Windows Diagnostics & Repair (graphical application)
 
 .DESCRIPTION
-    LuxLens analysiert Windows-Server und -Clients umfassend, findet Probleme
-    automatisch und stellt Reparaturwerkzeuge (SFC, DISM, chkdsk u.v.m.) bereit.
+    LuxLens comprehensively analyzes Windows servers and clients, finds problems
+    automatically and provides repair tools (SFC, DISM, chkdsk and more).
 
-    START OHNE PARAMETER = GRAFISCHE OBERFLAECHE (empfohlen, einfach LuxLens.cmd
-    doppelklicken). Mit -Cli laeuft die Analyse ohne Oberflaeche (fuer Skripte/Planung).
+    START WITHOUT PARAMETERS = GRAPHICAL INTERFACE (recommended, just double-click
+    LuxLens.cmd). With -Cli the analysis runs without interface (for scripts/scheduling).
 
-    Pruefbereiche:
-      - Active Directory / Domänencontroller (Replikation, FSMO, SYSVOL, DNS, NTDS)
-      - SAP Business One (Dienste, Service Layer, License Server, B1i, Logs)
-      - RDP / RDS (Einstellungen, Zertifikate, Sitzungen, Lizenzierung)
-      - SQL Server (Instanzen, Datenbanken, Backups, Fehlerprotokolle)
-      - Standard-Windows (Updates, Ereignisprotokolle, Netzwerk, Storage, Sicherheit)
+    Check areas:
+      - Active Directory / domain controller (replication, FSMO, SYSVOL, DNS, NTDS)
+      - SAP Business One (services, Service Layer, License Server, B1i, logs)
+      - RDP / RDS (Settingen, Zertifikate, Sitzungen, Lizenzierung)
+      - SQL Server (instances, databases, backups, error logs)
+      - Standard-Windows (Updates, Event Logs, Network, Storage, Security)
 
-    Ergebnis: automatische Bewertung aller Befunde, Reparaturvorschlaege, KI-fertiger
-    Bericht (Markdown) und vollstaendige Rohdaten-Sammlung.
+    Result: automatic rating of all findings, repair suggestions, AI-ready
+    report (Markdown) and complete raw data collection.
 
 .PARAMETER Cli
-    Analysiert ohne grafische Oberflaeche (Hintergrundmodus fuer Automation).
+    Analyzes without graphical interface (background mode for automation).
 
 .PARAMETER Scope
-    Welche Bereiche geprueft werden (Standard: All).
-    Moeglich: All, System, EventLog, AD, RDP, SQL, SAP, Network, Storage, Security, Tasks
+    Which areas are checked (default: All).
+    Possible values: All, System, EventLog, AD, RDP, SQL, SAP, Network, Storage, Security, Tasks
 
 .PARAMETER EventDays
-    Zeitraum in Tagen fuer die Ereignisprotokoll-Auswertung (Standard: 7)
+    Time range in days for the event log evaluation (default: 7)
 
 .PARAMETER LogDays
-    Zeitraum in Tagen fuer die SAP-Log-Suche (Standard: 7)
+    Time range in days for the SAP log search (default: 7)
 
 .PARAMETER Quick
-    Schnellmodus: laufzeitintensive Pruefungen werden uebersprungen
+    Quick mode: long-running checks are skipped
 
 .PARAMETER Zip
-    Erstellt am Ende eine ZIP-Datei mit dem kompletten Bericht
+    Creates a ZIP file with the complete report at the end
 
 .PARAMETER NoOpen
-    Bericht am Ende nicht automatisch oeffnen (CLI-Modus)
+    Do not open the report automatically at the end (CLI mode)
 
 .EXAMPLE
-    .\LuxLens.ps1                      # Grafische Oberflaeche
-    .\LuxLens.ps1 -Cli                 # Vollanalyse ohne GUI
+    .\LuxLens.ps1                      # Graphical interface
+    .\LuxLens.ps1 -Cli                 # Full analysis without GUI
     .\LuxLens.ps1 -Cli -Scope SQL,SAP -Zip -NoOpen
 #>
 [CmdletBinding()]

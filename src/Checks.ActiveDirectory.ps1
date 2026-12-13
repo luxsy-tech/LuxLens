@@ -10,9 +10,9 @@ function Get-AdModuleAvailable {
 function Test-DomainJoin {
     if ($script:Ctx.PartOfDomain -ne $true) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-000' -Severity 'INFO' `
-            -Title 'Rechner ist kein Domänenmitglied (Arbeitsgruppe)' `
-            -Detail ("Domäne/Gruppe: {0}" -f $script:Ctx.Domain) `
-            -Recommendation 'Domänenspezifische Pruefungen werden uebersprungen.' | Out-Null
+            -Title 'Computer is not a domain member (workgroup)' `
+            -Detail ("Domain/Group: {0}" -f $script:Ctx.Domain) `
+            -Recommendation 'Domain-specific checks are skipped.' | Out-Null
         return
     }
 
@@ -25,18 +25,18 @@ function Test-DomainJoin {
     }
     if ($sc -eq $true) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-001' -Severity 'OK' `
-            -Title 'Sicherer Kanal zur Domäne ist intakt (Secure Channel)' | Out-Null
+            -Title 'The secure channel to the domain is intact (secure channel)' | Out-Null
     } elseif ($sc -eq $false) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-001' -Severity 'CRITICAL' `
-            -Title 'Sicherer Kanal zur Domäne ist BESCHAEDIGT' `
-            -Detail 'Computerkonto-Passwort stimmt nicht mehr mit dem DC ueberein. Anmeldungen/RDP koennen fehlschlagen.' `
-            -Recommendation 'Secure Channel reparieren oder Rechner neu der Domäne beitreten.' `
+            -Title 'The secure channel to the domain is BROKEN' `
+            -Detail 'The computer account password no longer matches the DC. Logons/RDP may fail.' `
+            -Recommendation 'Repair the secure channel or rejoin the computer to the domain.' `
             -FixCommands @('Test-ComputerSecureChannel -Repair -Credential (Get-Credential)', 'Reset-ComputerMachinePassword -Server <DC> -Credential (Get-Credential)') | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-001' -Severity 'MEDIUM' `
-            -Title 'Secure-Channel-Test nicht ausfuehrbar' `
-            -Detail 'Test-ComputerSecureChannel meldete einen Fehler - Ergebnis unbekannt.' `
-            -Recommendation 'Manuell pruefen: Test-ComputerSecureChannel -Verbose' | Out-Null
+            -Title 'Secure channel test cannot be executed' `
+            -Detail 'Test-ComputerSecureChannel reported an error - result unknown.' `
+            -Recommendation 'Check manually: Test-ComputerSecureChannel -Verbose' | Out-Null
     }
 
     # Anmeldeserver / DC-Erreichbarkeit
@@ -44,20 +44,20 @@ function Test-DomainJoin {
     Save-Raw -Name 'AD_Nltest_dsgetdc' -Content $nl.Output -SubDir 'Commands' | Out-Null
     if ($nl.ExitCode -eq 0) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'OK' `
-            -Title 'Domänencontroller-Erreichbarkeit OK (nltest /dsgetdc)' `
+            -Title 'Domain controller reachability OK (nltest /dsgetdc)' `
             -Evidence (Trunc $nl.Output 400) | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'HIGH' `
-            -Title 'Kein Domänencontroller erreichbar (nltest /dsgetdc schlaegt fehl)' `
+            -Title 'No domain controller reachable (nltest /dsgetdc fails)' `
             -Evidence (Trunc ($nl.Output + ' ' + $nl.Error) 400) `
-            -Recommendation 'DNS-Konfiguration, Netzwerk und DC-Verfuegbarkeit pruefen.' `
+            -Recommendation 'Check DNS configuration, network and DC availability.' `
             -FixCommands @("nltest.exe /dsgetdc:$($script:Ctx.Domain) /force", "Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.$($script:Ctx.Domain)' -Type SRV") | Out-Null
     }
 }
 
 function Test-DcServices {
     $required = @(
-        @{ Name = 'NTDS';        Desc = 'Active Directory Domänendienste' },
+        @{ Name = 'NTDS';        Desc = 'Active Directory Domain Services' },
         @{ Name = 'Netlogon';    Desc = 'Netlogon' },
         @{ Name = 'KDC';         Desc = 'Kerberos Key Distribution Center' },
         @{ Name = 'ADWS';        Desc = 'Active Directory Web Services' },
@@ -71,8 +71,8 @@ function Test-DcServices {
         if (-not $svc) {
             if ($s.Name -eq 'DNS') {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-SVC-DNS' -Severity 'MEDIUM' `
-                    -Title 'DNS-Server-Dienst ist auf dem DC nicht installiert' `
-                    -Recommendation 'Fuer AD ist ein DNS-Server erforderlich (integrierte AD-DNS). DNS-Rolle installieren oder externen DNS-Server dokumentieren.' | Out-Null
+                    -Title 'DNS server service is not installed on the DC' `
+                    -Recommendation 'AD requires a DNS server (integrated AD DNS). Install the DNS role or document an external DNS server.' | Out-Null
             }
             continue
         }
@@ -113,7 +113,7 @@ function Test-DcFsmo {
 
     if ($fsmo.Count -eq 0) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-FSMO-000' -Severity 'SKIPPED' `
-            -Title 'FSMO-Rollen konnten nicht ermittelt werden (netdom/AD-Modul fehlt)' | Out-Null
+            -Title 'FSMO roles could not be determined (netdom/AD module missing)' | Out-Null
         return
     }
 
@@ -122,15 +122,15 @@ function Test-DcFsmo {
     Add-Finding -Category 'ActiveDirectory' -Id 'DC-FSMO-001' -Severity 'INFO' `
         -Title ('FSMO-Rollen: ' + ($fsmo -join ' | ')) `
         -Evidence ("PDC-Emulator-Rolle auf diesem Rechner: {0}" -f $isLocalPdc) `
-        -Recommendation 'Pruefen, dass alle FSMO-Rollen auf erreichbaren DCs liegen (keine "tote" Rolle).' | Out-Null
+        -Recommendation 'Check that all FSMO roles are on reachable DCs (no "dead" role).' | Out-Null
 
     # PDC = Zeitquelle?
     if ($isLocalPdc) {
         $cfg = Invoke-Native -FilePath 'w32tm.exe' -Arguments @('/query','/configuration') -TimeoutSec 20
         if ($cfg.Output -match 'Type:\s*NT5DS') {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-FSMO-002' -Severity 'MEDIUM' `
-                -Title 'PDC-Emulator synchronisiert nicht gegen eine externe Zeitquelle' `
-                -Detail 'Der PDC-Emulator ist die Zeitquelle der gesamten Domäne. Type ist NT5DS (Domänenhierarchie), sollte aber NTP/extern sein.' `
+                -Title 'PDC emulator does not sync against an external time source' `
+                -Detail 'The PDC emulator is the time source for the whole domain. Type is NT5DS (domain hierarchy) but should be NTP/external.' `
                 -Recommendation 'Externe NTP-Quelle auf dem PDC-Emulator konfigurieren.' `
                 -FixCommands @('w32tm.exe /config /manualpeerlist:"time.windows.com,0x8 pool.ntp.org,0x8" /syncfromflags:manual /reliable:yes /update', 'Restart-Service W32Time', 'w32tm.exe /resync /force') | Out-Null
         }
@@ -157,14 +157,14 @@ function Test-DcReplication {
                 -FixCommands @('repadmin.exe /replsummary', 'repadmin.exe /showrepl * /verbose', 'repadmin.exe /syncall /AdeP') | Out-Null
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-001' -Severity 'OK' `
-                -Title 'AD-Replikation: keine Fehler in repadmin /replsummary' | Out-Null
+                -Title 'AD replication: no errors in repadmin /replsummary' | Out-Null
         }
 
         $showrepl = Invoke-Native -FilePath 'repadmin.exe' -Arguments @('/showrepl','*','/verbose') -TimeoutSec 120
         Save-Raw -Name 'AD_ShowRepl' -Content $showrepl.Output -SubDir 'Commands' -TruncateChars 400000 | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-000' -Severity 'SKIPPED' `
-            -Title 'repadmin.exe nicht verfuegbar - Replikationspruefung uebersprungen' | Out-Null
+            -Title 'repadmin.exe not available - replication check skipped' | Out-Null
     }
 
     if (Get-AdModuleAvailable) {
@@ -175,14 +175,14 @@ function Test-DcReplication {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-002' -Severity 'CRITICAL' `
                     -Title ("Get-ADReplicationFailure meldet {0} Fehler" -f $fails.Count) `
                     -Detail (Trunc $detail 700) `
-                    -Recommendation 'Replikationspartner und Fehlercode pruefen.' | Out-Null
+                    -Recommendation 'Check replication partners and error codes.' | Out-Null
             } else {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-002' -Severity 'OK' `
-                    -Title 'Keine AD-Replikationsfehler (Get-ADReplicationFailure)' | Out-Null
+                    -Title 'No AD replication errors (Get-ADReplicationFailure)' | Out-Null
             }
         } catch {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-002' -Severity 'SKIPPED' `
-                -Title 'AD-Replikationsfehler konnten nicht abgefragt werden' -Detail $_.Exception.Message | Out-Null
+                -Title 'AD replication errors could not be queried' -Detail $_.Exception.Message | Out-Null
         }
     }
 }
@@ -190,10 +190,10 @@ function Test-DcReplication {
 function Test-DcDiag {
     if (-not (Get-CommandSafe 'dcdiag.exe')) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DIAG-000' -Severity 'SKIPPED' `
-            -Title 'dcdiag.exe nicht verfuegbar - DC-Diagnose uebersprungen' | Out-Null
+            -Title 'dcdiag.exe not available - DC diagnosis skipped' | Out-Null
         return
     }
-    Write-Log 'dcdiag wird ausgefuehrt (kann etwas dauern) ...' 'INFO'
+    Write-Log 'Running dcdiag (may take a while) ...' 'INFO'
     $r = Invoke-Native -FilePath 'dcdiag.exe' -Arguments @('/c','/q') -TimeoutSec 240
     $out = $r.Output
     if ($r.TimedOut) { $out += "`r`n[dcdiag Timeout]" }
@@ -207,18 +207,18 @@ function Test-DcDiag {
 
     if ($failedTests.Count -eq 0 -and -not $r.TimedOut) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DIAG-001' -Severity 'OK' `
-            -Title 'dcdiag: keine fehlgeschlagenen Tests' | Out-Null
+            -Title 'dcdiag: no failed tests' | Out-Null
     } elseif ($failedTests.Count -gt 0) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DIAG-001' -Severity 'HIGH' `
-            -Title ("dcdiag: fehlgeschlagene Tests: {0}" -f ($failedTests -join ', ')) `
+            -Title ("dcdiag: failed tests: {0}" -f ($failedTests -join ', ')) `
             -Detail (Trunc $out 900) `
-            -Recommendation 'Fehlgeschlagene Tests einzeln analysieren: dcdiag /test:<Name> /v. Haeufig: DNS, SysVolCheck, Services, Advertising.' `
+            -Recommendation 'Analyze failed tests individually: dcdiag /test:<name> /v. Often: DNS, SysVolCheck, Services, Advertising.' `
             -FixCommands @(("dcdiag.exe /test:{0} /v" -f ($failedTests -join ' /test:'))) | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DIAG-001' -Severity 'MEDIUM' `
-            -Title 'dcdiag: Ergebnis unvollstaendig (Timeout)' `
+            -Title 'dcdiag: result incomplete (timeout)' `
             -Detail (Trunc $out 600) `
-            -Recommendation 'dcdiag manuell ausfuehren: dcdiag /c /v' | Out-Null
+            -Recommendation 'Run dcdiag manually: dcdiag /c /v' | Out-Null
     }
 }
 
@@ -239,7 +239,7 @@ function Test-DcShares {
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id ("DC-SHARE-{0}" -f $req) -Severity 'CRITICAL' `
                 -Title ("Freigabe fehlt auf dem DC: {0}" -f $req) `
-                -Recommendation ("Ohne {0} koennen Gruppenrichtlinien/Anmeldeskripte nicht geladen werden. DFS-R-Replikation und Freigaben pruefen." -f $req) | Out-Null
+                -Recommendation ("Without {0} group policies/logon scripts cannot be loaded. Check DFS-R replication and shares." -f $req) | Out-Null
         }
     }
 
@@ -248,12 +248,12 @@ function Test-DcShares {
     try {
         $gpos = @(Get-ChildItem -Path (Join-Path $sysvolPath "$($script:Ctx.Domain)\Policies") -Directory -ErrorAction Stop)
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SHARE-GPT' -Severity 'OK' `
-            -Title ("SYSVOL zugreifbar, {0} GPO-Ordner gefunden" -f $gpos.Count) | Out-Null
+            -Title ("SYSVOL accessible, {0} GPO folders found" -f $gpos.Count) | Out-Null
     } catch {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SHARE-GPT' -Severity 'HIGH' `
-            -Title 'SYSVOL nicht zugreifbar (Gruppenrichtlinien-Ordner fehlen)' `
+            -Title 'SYSVOL not accessible (group policy folders missing)' `
             -Detail $_.Exception.Message `
-            -Recommendation 'DFS-R/FRS-Replikation und Berechtigungen der SYSVOL-Freigabe pruefen.' | Out-Null
+            -Recommendation 'Check DFS-R/FRS replication and the permissions of the SYSVOL share.' | Out-Null
     }
 }
 
@@ -276,7 +276,7 @@ function Test-DcDns {
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DNS-001' -Severity 'HIGH' `
             -Title ("DNS-SRV-Eintrag fehlt/nicht aufloesbar: {0}" -f $srvName) `
-            -Recommendation 'DNS-Server-Integrität pruefen (DC-Eintraege in _msdcs-Zone). Ohne SRV-Eintrage finden Clients keine DCs.' `
+            -Recommendation 'Check DNS server integrity (DC records in the _msdcs zone). Without SRV records clients cannot find DCs.' `
             -FixCommands @("Resolve-DnsName -Name '$srvName' -Type SRV", "nltest.exe /dsgetdc:$domain /force") | Out-Null
     }
 
@@ -288,7 +288,7 @@ function Test-DcDns {
                 Save-Raw -Name 'DNS_Forwarders' -Content (($fwd | ForEach-Object { $_.IPAddress }) -join ', ') -SubDir 'Commands' | Out-Null
                 if ($fwd.Count -eq 0) {
                     Add-Finding -Category 'ActiveDirectory' -Id 'DC-DNS-002' -Severity 'LOW' `
-                        -Title 'DNS-Forwarder nicht konfiguriert' `
+                        -Title 'DNS forwarder not configured' `
                         -Recommendation 'Forwarder (z.B. Provider-DNS) konfigurieren, damit externe Namen aufloesbar sind.' | Out-Null
                 }
             } catch { }
@@ -303,7 +303,7 @@ function Test-DcDns {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-DNS-003' -Severity 'MEDIUM' `
                 -Title ("DNS-Server-Ereignisse mit Fehlern: {0}" -f $dnsErrors.Count) `
                 -Detail (Trunc $sample 800) `
-                -Recommendation 'DNS-Server-Ereignisse pruefen (Zonentransfer, Ladefehler, Scavenging).' | Out-Null
+                -Recommendation 'Check DNS server events (zone transfer, loading errors, scavenging).' | Out-Null
         }
     } catch { }
 }
@@ -316,7 +316,7 @@ function Test-DcDatabase {
         $evidence += ("NTDS.dit: {0}" -f $dsaPath)
         try {
             $db = Get-Item -LiteralPath $dsaPath -ErrorAction Stop
-            $evidence += ("Groesse: {0} MB" -f [math]::Round($db.Length / 1MB, 1))
+            $evidence += ("Size: {0} MB" -f [math]::Round($db.Length / 1MB, 1))
             $drive = (Get-Item -LiteralPath (Split-Path $dsaPath -Qualifier)).PSDrive
             $freeGB = [math]::Round($drive.Free / 1GB, 1)
             $evidence += ("Freier Platz auf {0}: {1} GB" -f $drive.Name, $freeGB)
@@ -332,11 +332,11 @@ function Test-DcDatabase {
             }
         } catch {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-001' -Severity 'MEDIUM' `
-                -Title 'NTDS.dit nicht lesbar' -Detail $_.Exception.Message | Out-Null
+                -Title 'NTDS.dit not readable' -Detail $_.Exception.Message | Out-Null
         }
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-000' -Severity 'SKIPPED' `
-            -Title 'NTDS-Datenbankpfad nicht gefunden (kein DC?)' | Out-Null
+            -Title 'NTDS database path not found (not a DC?)' | Out-Null
     }
     if ($logPath) { $evidence += ("Log-Pfad: {0}" -f $logPath) }
     if ($evidence.Count -gt 0) {
@@ -354,14 +354,14 @@ function Test-DcDatabase {
             if ($age -gt 3) {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-002' -Severity 'HIGH' `
                     -Title ("Letzte AD-Systemzustandssicherung: vor {0} Tagen ({1})" -f $age, $newest) `
-                    -Recommendation 'Regelmaessige Systemzustandssicherung (Windows Server Backup) des DC einrichten - Voraussetzung fuer Restore/Reparatur.' | Out-Null
+                    -Recommendation 'Set up regular system state backups (Windows Server Backup) of the DC - required for restore/repair.' | Out-Null
             } else {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-002' -Severity 'OK' `
                     -Title ("AD-Backup vorhanden ({0})" -f $newest) | Out-Null
             }
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-002' -Severity 'MEDIUM' `
-                -Title 'Keine AD-Systemzustandssicherung gefunden (repadmin /showbackup)' `
+                -Title 'No AD system state backup found (repadmin /showbackup)' `
                 -Recommendation 'Windows Server Backup mit Systemzustand auf DCs einrichten.' | Out-Null
         }
     }
@@ -375,7 +375,7 @@ function Test-DcSecurity {
     if ($ldapIntegrity -lt 2) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-LDAP' -Severity 'MEDIUM' `
             -Title ("LDAP-Signierung nicht erzwungen (LDAPServerIntegrity={0})" -f $ldapIntegrity) `
-            -Recommendation 'LDAP-Signierung erzwingen (Value 2) - Microsoft empfiehlt dies seit 2020. Vorher Clients pruefen.' `
+            -Recommendation 'Enforce LDAP signing (value 2) - recommended by Microsoft since 2020. Check clients first.' `
             -FixCommands @("Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters' -Name LDAPServerIntegrity -Value 2", 'Restart-Service NTDS') | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-LDAP' -Severity 'OK' `
@@ -404,7 +404,7 @@ function Test-DcSecurity {
     $reqSign = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Services\LanManServer\Parameters' 'RequireSecuritySignature' 0
     if ($reqSign -eq 0) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-SMB' -Severity 'LOW' `
-            -Title 'SMB-Signierung wird auf dem Server nicht erzwungen' `
+            -Title 'SMB signing is not enforced on the server' `
             -Recommendation 'RequireSecuritySignature=1 setzen (Schutz vor Man-in-the-Middle/Relay-Angriffen).' `
             -FixCommands @("Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanManServer\Parameters' -Name RequireSecuritySignature -Value 1") | Out-Null
     }
@@ -419,7 +419,7 @@ function Test-DcSecurity {
                 -Title ("Gruppenrichtlinien: {0} GPOs vorhanden" -f $gpos.Count) `
                 -Evidence (Trunc (($gpos | Select-Object -ExpandProperty DisplayName) -join ', ') 600) | Out-Null
         } catch {
-            Add-Finding -Category 'ActiveDirectory' -Id 'DC-GPO-001' -Severity 'SKIPPED' -Title 'GPOs konnten nicht abgefragt werden' -Detail $_.Exception.Message | Out-Null
+            Add-Finding -Category 'ActiveDirectory' -Id 'DC-GPO-001' -Severity 'SKIPPED' -Title 'GPOs could not be queried' -Detail $_.Exception.Message | Out-Null
         }
     }
 }
@@ -427,7 +427,7 @@ function Test-DcSecurity {
 function Test-AdAccounts {
     if (-not (Get-AdModuleAvailable)) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-000' -Severity 'SKIPPED' `
-            -Title 'ActiveDirectory-Modul nicht verfuegbar (RSAT) - Kontopruefung uebersprungen' | Out-Null
+            -Title 'ActiveDirectory module not available (RSAT) - account check skipped' | Out-Null
         return
     }
 
@@ -444,25 +444,25 @@ function Test-AdAccounts {
             Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-POL' -Severity 'MEDIUM' `
                 -Title ("Kennwortlaenge nur {0} Zeichen" -f $minLen) `
                 -Detail $detail `
-                -Recommendation 'Mindestkennwortlaenge auf >= 12 Zeichen erhöhen (Microsoft-Standard: 14+).' `
+                -Recommendation 'Increase minimum password length to >= 12 characters (Microsoft standard: 14+).' `
                 -FixCommands @('Set-ADDefaultDomainPasswordPolicy -Identity (Get-ADDomain).DNSRoot -MinPasswordLength 14') | Out-Null
         } elseif ($lockout -eq 0) {
             Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-POL' -Severity 'MEDIUM' `
-                -Title 'Keine Kontosperrung konfiguriert (LockoutThreshold = 0)' `
+                -Title 'No account lockout configured (LockoutThreshold = 0)' `
                 -Detail $detail `
-                -Recommendation 'Sperrschwelle aktivieren (z.B. 5-10 Fehlversuche), sonst ist Brute-Force moeglich.' | Out-Null
+                -Recommendation 'Enable a lockout threshold (e.g. 5-10 failed attempts), otherwise brute force is possible.' | Out-Null
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-POL' -Severity 'OK' `
                 -Title ("Kennwortrichtlinie OK (Mindestlaenge {0}, Sperrschwelle {1})" -f $minLen, $lockout) `
                 -Detail $detail | Out-Null
         }
     } catch {
-        Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-POL' -Severity 'SKIPPED' -Title 'Kennwortrichtlinie nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-POL' -Severity 'SKIPPED' -Title 'Password policy cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 
     if ($script:CtxQuick) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-STALE' -Severity 'SKIPPED' `
-            -Title 'Konto-Inaktivitaetspruefung im Schnellmodus uebersprungen' | Out-Null
+            -Title 'Account inactivity check skipped in quick mode' | Out-Null
         return
     }
 
@@ -476,20 +476,20 @@ function Test-AdAccounts {
             Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-STALE' -Severity 'LOW' `
                 -Title ("Inaktive Konten (>90 Tage): {0} Benutzer, {1} Computer" -f $uCount, $cCount) `
                 -Evidence (Trunc (($staleUsers | Select-Object -First 10 | ForEach-Object { $_.SamAccountName }) -join ', ') 400) `
-                -Recommendation 'Inaktive Konten pruefen und deaktivieren/loeschen (Reduziert Angriffsflaeche).' | Out-Null
+                -Recommendation 'Check inactive accounts and disable/delete them (reduces attack surface).' | Out-Null
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-STALE' -Severity 'OK' `
-                -Title 'Keine inaktiven Konten (>90 Tage)' | Out-Null
+                -Title 'No inactive accounts (> 90 days)' | Out-Null
         }
     } catch {
-        Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-STALE' -Severity 'SKIPPED' -Title 'Inaktive Konten nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'ActiveDirectory' -Id 'AD-ACC-STALE' -Severity 'SKIPPED' -Title 'Inactive accounts cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 }
 
 function Invoke-AdChecks {
-    Invoke-Check -Category 'ActiveDirectory' -Name 'Domänenbeitritt / Secure Channel' -Script { Test-DomainJoin }
+    Invoke-Check -Category 'ActiveDirectory' -Name 'Domain Join / Secure Channel' -Script { Test-DomainJoin }
     if ($script:Ctx.IsDomainController) {
-        Write-Log 'Domänencontroller erkannt - DC-Pruefungen werden ausgefuehrt.' 'INFO'
+        Write-Log 'Domain controller detected - running DC checks.' 'INFO'
         Invoke-Check -Category 'ActiveDirectory' -Name 'DC-Dienste' -Script { Test-DcServices }
         Invoke-Check -Category 'ActiveDirectory' -Name 'FSMO-Rollen & Zeit' -Script { Test-DcFsmo }
         Invoke-Check -Category 'ActiveDirectory' -Name 'AD-Replikation' -Script { Test-DcReplication }
@@ -500,8 +500,8 @@ function Invoke-AdChecks {
         Invoke-Check -Category 'ActiveDirectory' -Name 'DC-Sicherheitseinstellungen' -Script { Test-DcSecurity }
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-GATE' -Severity 'INFO' `
-            -Title 'Kein Domänencontroller - DC-spezifische Pruefungen uebersprungen' `
-            -Detail ("Rolle: {0}" -f $script:Ctx.DomainRoleName) | Out-Null
+            -Title 'No domain controller - DC-specific checks skipped' `
+            -Detail ("Role: {0}" -f $script:Ctx.DomainRoleName) | Out-Null
     }
     Invoke-Check -Category 'ActiveDirectory' -Name 'Konten & Richtlinien' -Script { Test-AdAccounts }
 }

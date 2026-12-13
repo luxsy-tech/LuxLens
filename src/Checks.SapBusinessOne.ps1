@@ -80,7 +80,7 @@ function Test-SapServices {
     $e = $script:SapEnv
     if (-not $e -or $e.Services.Count -eq 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-SVC-000' -Severity 'SKIPPED' `
-            -Title 'Keine SAP-Dienste gefunden' | Out-Null
+            -Title 'No SAP services found' | Out-Null
         return
     }
     $lines = @()
@@ -88,13 +88,13 @@ function Test-SapServices {
         $lines += ("{0} | {1} | State: {2} | StartMode: {3} | {4}" -f $s.Name, $s.DisplayName, $s.State, $s.StartMode, $s.PathName)
         if ($s.State -ne 'Running' -and $s.StartMode -ne 'Disabled') {
             Add-Finding -Category 'SAP' -Id ("SAP-SVC-{0}" -f ($s.Name -replace '\W','_')) -Severity 'HIGH' `
-                -Title ("SAP-Dienst laeuft nicht: {0} ({1})" -f $s.DisplayName, $s.Name) `
+                -Title ("SAP service not running: {0} ({1})" -f $s.DisplayName, $s.Name) `
                 -Detail ("State: {0} | StartMode: {1} | Pfad: {2}" -f $s.State, $s.StartMode, $s.PathName) `
-                -Recommendation 'SAP-Dienst starten und zugehoeriges Log auf Fehler pruefen. License Server/Service Layer/B1i benoetigt fuer SAP Business One.' `
+                -Recommendation 'Start the SAP service and check the associated log for errors. License Server/Service Layer/B1i is required for SAP Business One.' `
                 -FixCommands @(("Start-Service -Name '{0}'" -f $s.Name)) | Out-Null
         } elseif ($s.State -eq 'Running') {
             Add-Finding -Category 'SAP' -Id ("SAP-SVC-{0}" -f ($s.Name -replace '\W','_')) -Severity 'OK' `
-                -Title ("SAP-Dienst laeuft: {0}" -f $s.DisplayName) | Out-Null
+                -Title ("SAP service running: {0}" -f $s.DisplayName) | Out-Null
         }
     }
     Save-Raw -Name 'SAP_Services' -Content ($lines -join "`r`n") -SubDir 'SAP' | Out-Null
@@ -104,8 +104,8 @@ function Test-SapProducts {
     $e = $script:SapEnv
     if (-not $e -or $e.Products.Count -eq 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-PROD-000' -Severity 'INFO' `
-            -Title 'Keine SAP-Produkte in der Deinstallationsliste gefunden' `
-            -Detail ("Gefundene SAP-Verzeichnisse: {0}" -f (($e.InstallPaths | Select-Object -First 5) -join ', ')) | Out-Null
+            -Title 'No SAP products found in the uninstall list' `
+            -Detail ("SAP directories found: {0}" -f (($e.InstallPaths | Select-Object -First 5) -join ', ')) | Out-Null
         return
     }
     $detail = ($e.Products | ForEach-Object { "{0} {1} ({2})" -f $_.Name, $_.Version, $_.Location }) -join ' | '
@@ -131,7 +131,7 @@ function Test-SapPorts {
         $listeners = @()
     }
     if ($listeners.Count -eq 0) {
-        Add-Finding -Category 'SAP' -Id 'SAP-PORT-000' -Severity 'SKIPPED' -Title 'Port-Abfrage nicht moeglich' | Out-Null
+        Add-Finding -Category 'SAP' -Id 'SAP-PORT-000' -Severity 'SKIPPED' -Title 'Port query not possible' | Out-Null
         return
     }
 
@@ -169,12 +169,12 @@ function Test-SapPorts {
             }
             if ($ok) {
                 Add-Finding -Category 'SAP' -Id 'SAP-SL-001' -Severity 'OK' `
-                    -Title 'SAP Business One Service Layer laeuft und lauscht' `
+                    -Title 'SAP Business One Service Layer is running and listening' `
                     -Evidence (Trunc (($sapListeners | Where-Object { $_ -match '40000|40001' }) -join ' | ') 400) | Out-Null
             } else {
                 Add-Finding -Category 'SAP' -Id 'SAP-SL-001' -Severity 'MEDIUM' `
-                    -Title 'Service Layer-Dienst laeuft, aber kein Listener auf Port 40000/40001' `
-                    -Recommendation 'Service-Layer-Log pruefen (Startfehler, Zertifikat, Portkonflikt) und Dienst neu starten.' | Out-Null
+                    -Title 'Service Layer service is running but no listener on port 40000/40001' `
+                    -Recommendation 'Check the Service Layer log (startup error, certificate, port conflict) and restart the service.' | Out-Null
             }
         }
     }
@@ -185,11 +185,11 @@ function Test-SapPorts {
         $b1iListen = @($listeners | Where-Object { $_.LocalPort -in @(8080, 8443, 8983) })
         if ($b1iListen.Count -eq 0) {
             Add-Finding -Category 'SAP' -Id 'SAP-B1I-001' -Severity 'MEDIUM' `
-                -Title 'B1i Integration Framework laeuft, aber erwartete Ports (8080/8443) nicht offen' `
-                -Recommendation 'B1i-Konfiguration (server.xml/Ports) und Logs pruefen.' | Out-Null
+                -Title 'B1i Integration Framework is running but expected ports (8080/8443) are not open' `
+                -Recommendation 'Check B1i configuration (server.xml/ports) and logs.' | Out-Null
         } else {
             Add-Finding -Category 'SAP' -Id 'SAP-B1I-001' -Severity 'OK' `
-                -Title ("B1i laeuft (Ports: {0})" -f (($b1iListen | ForEach-Object { $_.LocalPort }) -join ', ')) | Out-Null
+                -Title ("B1i running (ports: {0})" -f (($b1iListen | ForEach-Object { $_.LocalPort }) -join ', ')) | Out-Null
         }
     }
 }
@@ -198,7 +198,7 @@ function Test-SapLogs {
     $e = $script:SapEnv
     if (-not $e -or $e.LogRoots.Count -eq 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-LOG-000' -Severity 'SKIPPED' `
-            -Title 'Keine SAP-Verzeichnisse fuer Log-Suche gefunden' | Out-Null
+            -Title 'No SAP directories found for log search' | Out-Null
         return
     }
 
@@ -214,7 +214,7 @@ function Test-SapLogs {
 
     if ($logFiles.Count -eq 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-LOG-001' -Severity 'INFO' `
-            -Title ("Keine aktuellen SAP-Logdateien (letzte {0} Tage) gefunden" -f $script:CtxLogDays) `
+            -Title ("No current SAP log files (last {0} days) found" -f $script:CtxLogDays) `
             -Evidence ("Durchsuchte Pfade: {0}" -f (($e.LogRoots | Select-Object -First 6) -join '; ')) | Out-Null
         return
     }
@@ -241,7 +241,7 @@ function Test-SapLogs {
     foreach ($f in $topFiles) {
         try {
             $tail = Get-Content -LiteralPath $f.FullName -Tail 80 -ErrorAction Stop
-            Save-Raw -Name ("SAPLog_" + $f.Name) -Content ("Datei: {0}`r`nLetzte Aenderung: {1}`r`n---`r`n{2}" -f $f.FullName, $f.LastWriteTime, ($tail -join "`r`n")) -SubDir 'SAP\Logs' | Out-Null
+            Save-Raw -Name ("SAPLog_" + $f.Name) -Content ("File: {0}`r`nLast modified: {1}`r`n---`r`n{2}" -f $f.FullName, $f.LastWriteTime, ($tail -join "`r`n")) -SubDir 'SAP\Logs' | Out-Null
         } catch { }
     }
     if ($perFile.Count -gt 0) {
@@ -255,24 +255,24 @@ function Test-SapLogs {
         Add-Finding -Category 'SAP' -Id 'SAP-LOG-002' -Severity 'HIGH' `
             -Title ("SAP-Logs: {0} Fehlerzeilen in {1} Logdateien (letzte {2} Tage)" -f $totalErrors, $logFiles.Count, $script:CtxLogDays) `
             -Evidence (Trunc (($samples | Select-Object -First 8) -join ' | ') 900) `
-            -Recommendation 'SAP-Logs im Detail analysieren (Rohdaten SAP\Logs\). Haeufig: Lizenzfehler, DB-Verbindungsfehler, Zertifikatsprobleme, Speicher.' | Out-Null
+            -Recommendation 'Analyze SAP logs in detail (raw data SAP\Logs\). Frequent: license errors, DB connection errors, certificate problems, memory.' | Out-Null
     } elseif ($totalErrors -gt 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-LOG-002' -Severity 'MEDIUM' `
             -Title ("SAP-Logs: {0} Fehlerzeilen in {1} Logdateien" -f $totalErrors, $logFiles.Count) `
             -Evidence (Trunc (($samples | Select-Object -First 6) -join ' | ') 900) `
-            -Recommendation 'Auffaellige Eintraege pruefen (Rohdaten SAP\Logs\).' | Out-Null
+            -Recommendation 'Check conspicuous entries (raw data SAP\Logs\).' | Out-Null
     } else {
         Add-Finding -Category 'SAP' -Id 'SAP-LOG-002' -Severity 'OK' `
-            -Title ("SAP-Logs ohne Fehlerzeilen ({0} Logdateien geprueft)" -f $logFiles.Count) | Out-Null
+            -Title ("SAP logs without error lines ({0} log files checked)" -f $logFiles.Count) | Out-Null
     }
 
     # Spezifische Muster
     $patterns = @(
-        @{ Pat = '(?i)license.*(invalid|expired|not found|error)'; Sev = 'HIGH'; Title = 'SAP-Lizenzfehler in Logs'; Rec = 'Lizenzserver/SLD pruefen, Lizenzen erneuern/aktivieren (License Manager).' },
-        @{ Pat = '(?i)(login failed|authentication failed|not authorized)'; Sev = 'MEDIUM'; Title = 'Anmeldefehler in SAP-Logs'; Rec = 'DB-Logins/DI-Server-Benutzer und Passwoerter pruefen.' },
-        @{ Pat = '(?i)(connection.*(refused|reset|timeout)|cannot connect)'; Sev = 'MEDIUM'; Title = 'Verbindungsfehler in SAP-Logs'; Rec = 'Netzwerk, Datenbank-Erreichbarkeit, Ports und Dienste pruefen.' },
-        @{ Pat = '(?i)outofmemory|OutOfMemoryError'; Sev = 'HIGH'; Title = 'Speicherfehler (OutOfMemory) in SAP-Logs'; Rec = 'Java-Heap/Speicher des B1i/Service Layer erhoehen, RAM pruefen.' },
-        @{ Pat = '(?i)(certificate|ssl|tls).*(expired|invalid|error)'; Sev = 'HIGH'; Title = 'Zertifikats-/TLS-Fehler in SAP-Logs'; Rec = 'Zertifikate erneuern (Service Layer/B1i HTTPS) und Gueltigkeit pruefen.' }
+        @{ Pat = '(?i)license.*(invalid|expired|not found|error)'; Sev = 'HIGH'; Title = 'SAP-Lizenzfehler in Logs'; Rec = 'Check license server/SLD, renew/activate licenses (License Manager).' },
+        @{ Pat = '(?i)(login failed|authentication failed|not authorized)'; Sev = 'MEDIUM'; Title = 'Anmeldefehler in SAP-Logs'; Rec = 'Check DB logins/DI server users and passwords.' },
+        @{ Pat = '(?i)(connection.*(refused|reset|timeout)|cannot connect)'; Sev = 'MEDIUM'; Title = 'Verbindungsfehler in SAP-Logs'; Rec = 'Check network, database reachability, ports and services.' },
+        @{ Pat = '(?i)outofmemory|OutOfMemoryError'; Sev = 'HIGH'; Title = 'Speicherfehler (OutOfMemory) in SAP-Logs'; Rec = 'Increase Java heap/memory of B1i/Service Layer, check RAM.' },
+        @{ Pat = '(?i)(certificate|ssl|tls).*(expired|invalid|error)'; Sev = 'HIGH'; Title = 'Zertifikats-/TLS-Fehler in SAP-Logs'; Rec = 'Renew certificates (Service Layer/B1i HTTPS) and check validity.' }
     )
     $allErrText = ($samples | Select-Object -First 400) -join "`n"
     foreach ($p in $patterns) {
@@ -346,8 +346,8 @@ function Invoke-SapChecks {
         $e = Get-SapEnvironment
         if (-not $e.Detected) {
             Add-Finding -Category 'SAP' -Id 'SAP-DETECT' -Severity 'SKIPPED' `
-                -Title 'Keine SAP-Installation erkannt - SAP-Checks uebersprungen' `
-                -Detail ("Geprueft: Dienste, Registry, Verzeichnisse unter {0}" -f (($e.InstallPaths | Select-Object -First 5) -join ', ')) | Out-Null
+                -Title 'No SAP installation detected - SAP checks skipped' `
+                -Detail ("Checked: services, registry, directories under {0}" -f (($e.InstallPaths | Select-Object -First 5) -join ', ')) | Out-Null
         } else {
             Add-Finding -Category 'SAP' -Id 'SAP-DETECT' -Severity 'INFO' `
                 -Title 'SAP-Installation erkannt' `

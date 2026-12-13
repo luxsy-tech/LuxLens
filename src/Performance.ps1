@@ -1,41 +1,41 @@
 ﻿# ============================================================================
 #  LuxLens - Performance.ps1
-#  Liest und setzt Windows-Performance-Einstellungen (GUI-Reiter "Performance")
+#  Liest und setzt Windows-Performance-Settingen (GUI-Reiter "Performance")
 # ============================================================================
 
 function Get-PerformanceState {
     $state = [ordered]@{}
 
-    # --- Energieplan ---
+    # --- Power Plan ---
     $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20
     if ($r.Output -match '([0-9a-fA-F\-]{36})\s*\((.+?)\)') {
-        $state['Energieplan'] = $Matches[2].Trim()          # deutsche Ausgabe: GUID (Name)
+        $state['Power Plan'] = $Matches[2].Trim()          # deutsche Ausgabe: GUID (Name)
     } elseif ($r.Output -match ':\s*(.+?)\s*\(([0-9a-fA-F\-]{36})\)') {
-        $state['Energieplan'] = $Matches[1].Trim()          # englische Ausgabe: Name (GUID)
+        $state['Power Plan'] = $Matches[1].Trim()          # englische Ausgabe: Name (GUID)
     } else {
-        $state['Energieplan'] = (Trunc $r.Output 60)
+        $state['Power Plan'] = (Trunc $r.Output 60)
     }
 
-    # --- Visuelle Effekte ---
+    # --- Visual Effects ---
     $shadow = Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewShadow' 1
     $anim   = Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 1
-    $state['Visuelle Effekte'] = if ($shadow -eq 0 -and $anim -eq 0) { 'Optimiert fuer Leistung' } else { 'Standard (optische Effekte)' }
+    $state['Visual Effects'] = if ($shadow -eq 0 -and $anim -eq 0) { 'Optimized for performance' } else { 'Standard (visual effects)' }
 
-    # --- Prozessorplanung ---
+    # --- Processor Scheduling ---
     $wps = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' 'Win32PrioritySeparation' 2
-    $state['Prozessorplanung'] = switch ([int]$wps) {
-        38 { 'Anwendungen bevorzugt' }
-        24 { 'Hintergrunddienste bevorzugt' }
+    $state['Processor Scheduling'] = switch ([int]$wps) {
+        38 { 'Programs bevorzugt' }
+        24 { 'Backgrounddienste bevorzugt' }
         2  { 'Windows-Standard' }
         default { ("Unbekannt (Wert {0})" -f $wps) }
     }
 
-    # --- Auslagerungsdatei ---
+    # --- Virtual Memory (Pagefile) ---
     try {
         $auto = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).AutomaticManagedPagefile
-        $state['Auslagerungsdatei'] = if ($auto) { 'Automatisch verwaltet' } else { 'Manuell konfiguriert' }
+        $state['Virtual Memory (Pagefile)'] = if ($auto) { 'Automatic verwaltet' } else { 'Manual konfiguriert' }
     } catch {
-        $state['Auslagerungsdatei'] = 'unbekannt'
+        $state['Virtual Memory (Pagefile)'] = 'unbekannt'
     }
 
     # --- Ruhezustand ---
@@ -43,14 +43,14 @@ function Get-PerformanceState {
     $hiberFile = Test-Path -Path (Join-Path $env:SystemRoot 'hiberfil.sys')
     $state['Ruhezustand'] = if ($hiberEnabled -eq 1 -and $hiberFile) { 'Aktiv' } else { 'Deaktiviert' }
 
-    # --- Schnellstart ---
+    # --- Quickstart ---
     $fast = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1
-    $state['Schnellstart (Fast Startup)'] = if ($fast -eq 1 -and $hiberEnabled -eq 1) { 'Aktiv' } else { 'Deaktiviert' }
+    $state['Fast Startup'] = if ($fast -eq 1 -and $hiberEnabled -eq 1) { 'Aktiv' } else { 'Deaktiviert' }
 
     # --- Dienste ---
     foreach ($svcName in @('SysMain', 'WSearch')) {
         $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
-        $label = if ($svcName -eq 'SysMain') { 'SysMain (Superfetch)' } else { 'Windows Suche (Indexer)' }
+        $label = if ($svcName -eq 'SysMain') { 'SysMain (Superfetch)' } else { 'Windows Search (Indexer)' }
         if ($svc) {
             $state[$label] = ("{0} (Start: {1})" -f $svc.Status, $svc.StartType)
         } else {
@@ -91,10 +91,10 @@ function Set-PerformancePowerPlan {
             $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/setactive', $newGuid) -TimeoutSec 30
         }
         if ($r.ExitCode -ne 0) {
-            throw ("Energieplan konnte nicht gesetzt werden: {0}" -f (Trunc ($r.Output + ' ' + $r.Error) 200))
+            throw ("Power Plan konnte nicht gesetzt werden: {0}" -f (Trunc ($r.Output + ' ' + $r.Error) 200))
         }
     }
-    return ("Energieplan aktiv: {0}" -f (Trunc (Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20).Output 80))
+    return ("Power Plan aktiv: {0}" -f (Trunc (Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20).Output 80))
 }
 
 function Set-PerformanceVisualFx {
@@ -112,7 +112,7 @@ function Set-PerformanceVisualFx {
         Set-PerfRegValue -Path $adv -Name IconsOnly -Value 1
         Set-PerfRegValue -Path $wm -Name MinAnimate -Value 0 -Type String
         Set-PerfRegValue -Path $dw -Name EnableAeroPeek -Value 0
-        return 'Visuelle Effekte auf "beste Leistung" optimiert (wirkt nach Abmelden/Neustart vollstaendig).'
+        return 'Visual effects optimized for "best performance" (fully effective after sign-out/restart).'
     } else {
         Set-PerfRegValue -Path $ve -Name VisualFXSetting -Value 1
         Set-PerfRegValue -Path $adv -Name ListviewShadow -Value 1
@@ -121,7 +121,7 @@ function Set-PerformanceVisualFx {
         Set-PerfRegValue -Path $adv -Name IconsOnly -Value 0
         Set-PerfRegValue -Path $wm -Name MinAnimate -Value 1 -Type String
         Set-PerfRegValue -Path $dw -Name EnableAeroPeek -Value 1
-        return 'Visuelle Effekte auf Standard ("beste Erscheinung") gesetzt.'
+        return 'Visual Effects auf Standard ("beste Erscheinung") gesetzt.'
     }
 }
 
@@ -129,15 +129,15 @@ function Set-PerformancePriority {
     param([ValidateSet('Programs', 'Background')][string]$Mode)
     $value = if ($Mode -eq 'Programs') { 38 } else { 24 }
     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' -Name 'Win32PrioritySeparation' -Value $value -Type DWord
-    $label = if ($Mode -eq 'Programs') { 'Anwendungen bevorzugt' } else { 'Hintergrunddienste bevorzugt' }
-    return ("Prozessorplanung: {0} (wirkt nach Neustart vollstaendig)." -f $label)
+    $label = if ($Mode -eq 'Programs') { 'Programs bevorzugt' } else { 'Backgrounddienste bevorzugt' }
+    return ("Processor scheduling: {0} (fully effective after restart)." -f $label)
 }
 
 function Set-PerformancePagefile {
     param([ValidateSet('On', 'Off')][string]$Mode)
     $cs = Get-CimInstance Win32_ComputerSystem
     Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = ($Mode -eq 'On') }
-    return ("Auslagerungsdatei wird jetzt {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'automatisch verwaltet' } else { 'manuell verwaltet' }))
+    return ("Virtual Memory (Pagefile) wird jetzt {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'automatisch verwaltet' } else { 'manuell verwaltet' }))
 }
 
 function Set-PerformanceHibernation {
@@ -145,16 +145,16 @@ function Set-PerformanceHibernation {
     $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/hibernate', $Mode.ToLower()) -TimeoutSec 30
     if ($r.ExitCode -ne 0) { throw ("powercfg /hibernate schlug fehl: {0}" -f (Trunc ($r.Output + $r.Error) 200)) }
     if ($Mode -eq 'Off') {
-        return 'Ruhezustand deaktiviert (hiberfil.sys wird entfernt - spart oft mehrere GB). Schnellstart ist damit ebenfalls deaktiviert.'
+        return 'Ruhezustand deaktiviert (hiberfil.sys wird entfernt - spart oft mehrere GB). Quickstart ist damit ebenfalls deaktiviert.'
     }
-    return 'Ruhezustand aktiviert (Schnellstart kann wieder genutzt werden).'
+    return 'Ruhezustand aktiviert (Quickstart kann wieder genutzt werden).'
 }
 
 function Set-PerformanceFastStartup {
     param([ValidateSet('On', 'Off')][string]$Mode)
     $value = if ($Mode -eq 'On') { 1 } else { 0 }
     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value $value -Type DWord
-    return ("Schnellstart (Fast Startup) {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'aktiviert' } else { 'deaktiviert' }))
+    return ("Fast Startup {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'aktiviert' } else { 'deaktiviert' }))
 }
 
 function Set-PerformanceService {
@@ -200,7 +200,7 @@ function Get-PerformanceRawValues {
     # Exakte Werte fuer ein wiederherstellbares Backup
     $values = [ordered]@{}
 
-    # Aktiver Energieplan (GUID + Name)
+    # Aktiver Power Plan (GUID + Name)
     $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20
     $guid = $null; $name = $null
     if ($r.Output -match '([0-9a-fA-F\-]{36})\s*\((.+?)\)') {
@@ -224,7 +224,7 @@ function Get-PerformanceRawValues {
         @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'; Name = 'HiberbootEnabled'; Type = 'DWord'; Value = (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' $null) }
     )
 
-    # Ruhezustand / Auslagerungsdatei / TCP (effektiver Zustand inkl. hiberfil.sys)
+    # Ruhezustand / Virtual Memory (Pagefile) / TCP (effektiver Zustand inkl. hiberfil.sys)
     $hiberEnabled = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled' 1
     $hiberFile = Test-Path -Path (Join-Path $env:SystemRoot 'hiberfil.sys')
     $values['Hibernation'] = if ([int]$hiberEnabled -eq 1 -and $hiberFile) { 'On' } else { 'Off' }
@@ -277,7 +277,7 @@ function New-PerformanceBackup {
     }
     Set-Content -LiteralPath (Join-Path $dir 'settings.json') -Value (ConvertTo-Json $meta -Depth 6) -Encoding UTF8
 
-    # Energieplan als .pow exportieren (inkl. aller Unterschemata)
+    # Power Plan als .pow exportieren (inkl. aller Unterschemata)
     if ($values['PowerPlanGuid']) {
         $powPath = Join-Path $dir 'powerplan.pow'
         Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/export', ('"{0}"' -f $powPath), $values['PowerPlanGuid']) -TimeoutSec 30 | Out-Null
@@ -316,12 +316,12 @@ function New-PerformanceBackup {
         '        powercfg.exe /import "$PSScriptRoot\powerplan.pow"',
         '    }',
         '}',
-        'Write-Host "Performance-Einstellungen wiederhergestellt."'
+        'Write-Host "Performance settings restored."'
     )
     Set-Content -LiteralPath (Join-Path $dir 'restore.ps1') -Value ($restoreLines -join "`r`n") -Encoding UTF8
 
     if (-not $Quiet) {
-        Write-Log ("Performance-Backup erstellt: {0}" -f $dir) 'OK'
+        Write-Log ("Performance backup created: {0}" -f $dir) 'OK'
     }
     return $dir
 }
@@ -354,14 +354,14 @@ function Restore-PerformanceBackup {
         $log += ("Ruhezustand: {0}" -f $v.Hibernation)
     } catch { }
 
-    # Auslagerungsdatei
+    # Virtual Memory (Pagefile)
     if ($null -ne $v.PagefileAuto) {
         try {
             $cs = Get-CimInstance Win32_ComputerSystem
             Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = [bool]$v.PagefileAuto }
-            $log += ("Auslagerungsdatei automatisch: {0}" -f $v.PagefileAuto)
+            $log += ("Virtual Memory (Pagefile) automatisch: {0}" -f $v.PagefileAuto)
         } catch {
-            $log += ("Auslagerungsdatei FEHLER: {0}" -f $_.Exception.Message)
+            $log += ("Virtual Memory (Pagefile) FEHLER: {0}" -f $_.Exception.Message)
         }
     }
 
@@ -382,7 +382,7 @@ function Restore-PerformanceBackup {
         $log += ("TCP Auto-Tuning: {0}" -f $v.TcpAutotuning)
     }
 
-    # Energieplan
+    # Power Plan
     if ($v.PowerPlanGuid) {
         $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/setactive', $v.PowerPlanGuid) -TimeoutSec 30
         if ($r.ExitCode -ne 0) {
@@ -392,7 +392,7 @@ function Restore-PerformanceBackup {
                 $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/setactive', $v.PowerPlanGuid) -TimeoutSec 30
             }
         }
-        $log += ("Energieplan: {0} ({1})" -f $v.PowerPlanName, $v.PowerPlanGuid)
+        $log += ("Power Plan: {0} ({1})" -f $v.PowerPlanName, $v.PowerPlanGuid)
     }
 
     Write-Log ("Performance-Backup wiederhergestellt: {0}" -f $BackupDir) 'OK'

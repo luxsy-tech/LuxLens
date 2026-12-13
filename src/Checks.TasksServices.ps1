@@ -8,7 +8,7 @@ function Test-AutomaticServices {
     try {
         $services = @(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { $_.StartMode -eq 'Auto' })
     } catch {
-        Add-Finding -Category 'Services' -Id 'SVC-000' -Severity 'SKIPPED' -Title 'Dienste nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Services' -Id 'SVC-000' -Severity 'SKIPPED' -Title 'Services cannot be queried' -Detail $_.Exception.Message | Out-Null
         return
     }
 
@@ -32,7 +32,7 @@ function Test-AutomaticServices {
         Add-Finding -Category 'Services' -Id ("SVC-CRIT-{0}" -f ($s.Name -replace '\W','_')) -Severity $sev `
             -Title ("Wichtiger Dienst gestoppt (Autostart): {0} ({1})" -f $s.DisplayName, $s.Name) `
             -Detail ("State: {0} | PathName: {1}" -f $s.State, $s.PathName) `
-            -Recommendation 'Dienst starten und Ursache des Stops klaeren (Ereignisprotokoll 7031/7034/7000 pruefen).' `
+            -Recommendation 'Start the service and clarify the reason for the stop (check event log 7031/7034/7000).' `
             -FixCommands @(("Start-Service -Name '{0}'" -f $s.Name)) | Out-Null
     }
 
@@ -41,7 +41,7 @@ function Test-AutomaticServices {
         Add-Finding -Category 'Services' -Id 'SVC-002' -Severity 'LOW' `
             -Title ("Weitere gestoppte Autostart-Dienste: {0}" -f $otherStopped.Count) `
             -Detail (Trunc (($otherStopped | Select-Object -First 12 | ForEach-Object { "{0} ({1})" -f $_.DisplayName, $_.Name }) -join '; ') 800) `
-            -Recommendation 'Pruefen, ob die Dienste benoetigt werden - sonst Starttyp auf Manuell/Deaktiviert setzen.' | Out-Null
+            -Recommendation 'Check whether the services are needed - otherwise set startup type to Manual/Disabled.' | Out-Null
     }
 }
 
@@ -54,7 +54,7 @@ function Test-ServicesWithUserAccounts {
 
     if ($services.Count -eq 0) {
         Add-Finding -Category 'Services' -Id 'SVC-ACCT-000' -Severity 'OK' `
-            -Title 'Keine Dienste laufen unter benutzerdefinierten Konten' | Out-Null
+            -Title 'No services run under custom accounts' | Out-Null
         return
     }
     $detail = ($services | ForEach-Object { "{0} -> {1}" -f $_.Name, $_.StartName }) -join '; '
@@ -62,18 +62,18 @@ function Test-ServicesWithUserAccounts {
     Add-Finding -Category 'Services' -Id 'SVC-ACCT-001' -Severity 'LOW' `
         -Title ("Dienste unter Benutzerkonten: {0}" -f $services.Count) `
         -Detail (Trunc $detail 700) `
-        -Recommendation 'Dienstkonten dokumentieren: Passwortablauf/Passwortwechsel pruefen (abgelaufene Passwoerter stoppen Dienste).' | Out-Null
+        -Recommendation 'Document service accounts: check password expiry/password changes (expired passwords stop services).' | Out-Null
 }
 
 function Test-ScheduledTasks {
     if (-not (Get-CommandSafe 'Get-ScheduledTask')) {
-        Add-Finding -Category 'Tasks' -Id 'TASK-000' -Severity 'SKIPPED' -Title 'ScheduledTasks-Modul nicht verfuegbar' | Out-Null
+        Add-Finding -Category 'Tasks' -Id 'TASK-000' -Severity 'SKIPPED' -Title 'ScheduledTasks module not available' | Out-Null
         return
     }
     try {
         $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.State -ne 'Disabled' })
     } catch {
-        Add-Finding -Category 'Tasks' -Id 'TASK-000' -Severity 'SKIPPED' -Title 'Geplante Aufgaben nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Tasks' -Id 'TASK-000' -Severity 'SKIPPED' -Title 'Scheduled tasks cannot be queried' -Detail $_.Exception.Message | Out-Null
         return
     }
 
@@ -100,20 +100,20 @@ function Test-ScheduledTasks {
 
     $sev = if ($failed.Count -gt 5) { 'MEDIUM' } else { 'LOW' }
     Add-Finding -Category 'Tasks' -Id 'TASK-001' -Severity $sev `
-        -Title ("Fehlgeschlagene geplante Aufgaben: {0}" -f $failed.Count) `
+        -Title ("Failed scheduled tasks: {0}" -f $failed.Count) `
         -Detail (Trunc $detail 800) `
-        -Recommendation 'Aufgaben pruefen (oft Backup-/Wartungsaufgaben mit abgelaufenen Passwoertern oder fehlenden Pfaden). Fehlercode nachschlagen.' | Out-Null
+        -Recommendation 'Check tasks (often backup/maintenance tasks with expired passwords or missing paths). Look up the error code.' | Out-Null
 }
 
 function Test-WinRM {
     $svc = Get-Service -Name 'WinRM' -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -eq 'Running') {
         Add-Finding -Category 'Services' -Id 'SVC-WINRM' -Severity 'INFO' `
-            -Title 'WinRM-Dienst aktiv (Remoteverwaltung moeglich)' `
-            -Recommendation 'WinRM nur in vertrauenswuerdigen Netzen aktiv lassen (HTTPS/TrustedHosts pruefen).' | Out-Null
+            -Title 'WinRM service active (remote management possible)' `
+            -Recommendation 'Keep WinRM enabled only in trusted networks (check HTTPS/TrustedHosts).' | Out-Null
     } else {
         Add-Finding -Category 'Services' -Id 'SVC-WINRM' -Severity 'INFO' `
-            -Title 'WinRM-Dienst nicht aktiv' | Out-Null
+            -Title 'WinRM service not active' | Out-Null
     }
 }
 

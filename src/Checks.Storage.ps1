@@ -7,14 +7,14 @@ function Test-VolumeHealth {
     try {
         $vols = @(Get-Volume -ErrorAction Stop | Where-Object { $_.DriveLetter })
     } catch {
-        Add-Finding -Category 'Storage' -Id 'STO-VOL-000' -Severity 'SKIPPED' -Title 'Volume-Abfrage nicht moeglich (Storage-Modul fehlt)' | Out-Null
+        Add-Finding -Category 'Storage' -Id 'STO-VOL-000' -Severity 'SKIPPED' -Title 'Volume query not possible (storage module missing)' | Out-Null
         return
     }
     foreach ($v in $vols) {
         if ($v.HealthStatus -ne 'Healthy') {
             Add-Finding -Category 'Storage' -Id ("STO-VOL-{0}" -f $v.DriveLetter) -Severity 'CRITICAL' `
                 -Title ("Volume {0}: HealthStatus = {1}" -f $v.DriveLetter, $v.HealthStatus) `
-                -Recommendation 'Datentraeger pruefen, Daten sichern, ggf. Volume/Datentraeger ersetzen.' | Out-Null
+                -Recommendation 'Check the disk, back up data, replace volume/disk if necessary.' | Out-Null
         }
         if ($v.FileSystem -and $v.FileSystem -ne 'NTFS' -and $v.FileSystem -ne 'ReFS') {
             Add-Finding -Category 'Storage' -Id ("STO-FS-{0}" -f $v.DriveLetter) -Severity 'LOW' `
@@ -22,7 +22,7 @@ function Test-VolumeHealth {
         }
     }
     Add-Finding -Category 'Storage' -Id 'STO-VOL-001' -Severity 'OK' `
-        -Title ("Volumes geprueft: {0} (alle mit Laufwerksbuchstaben)" -f $vols.Count) | Out-Null
+        -Title ("Volumes checked: {0} (all with drive letters)" -f $vols.Count) | Out-Null
 }
 
 function Test-DiskHealth {
@@ -36,7 +36,7 @@ function Test-DiskHealth {
                 Add-Finding -Category 'Storage' -Id ("STO-DISK-{0}" -f $d.Number) -Severity 'CRITICAL' `
                     -Title ("Datentraeger {0} ({1}) nicht gesund: {2}" -f $d.Number, $d.FriendlyName, $d.HealthStatus) `
                     -Evidence ($rows -join ' | ') `
-                    -Recommendation 'SOFORT Daten sichern, Datentraeger pruefen/ersetzen. Pruefen ob RAID/Datentraegerfehler vorliegen.' | Out-Null
+                    -Recommendation 'Back up data IMMEDIATELY, check/replace the disk. Check for RAID/disk errors.' | Out-Null
             }
         }
         Save-Raw -Name 'Disks' -Content ($rows -join "`r`n") -SubDir 'Commands' | Out-Null
@@ -58,7 +58,7 @@ function Test-DiskHealth {
             }
         }
     } catch {
-        Add-Finding -Category 'Storage' -Id 'STO-DISK-000' -Severity 'SKIPPED' -Title 'Datentraeger-Abfrage nicht moeglich' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Storage' -Id 'STO-DISK-000' -Severity 'SKIPPED' -Title 'Disk query not possible' -Detail $_.Exception.Message | Out-Null
     }
 }
 
@@ -91,8 +91,8 @@ function Test-ShadowCopies {
     $count = ([regex]::Matches($r.Output, 'Schattenkopie Auflistung|Shadow Copy Set ID')).Count
     if ($count -eq 0) {
         Add-Finding -Category 'Storage' -Id 'STO-VSS-001' -Severity 'LOW' `
-            -Title 'Keine Schattenkopien (VSS) vorhanden' `
-            -Recommendation 'Fruehere Versionen einrichten oder Sicherungssoftware verwenden - Schattenkopien ermoeglichen File-Level-Restore.' | Out-Null
+            -Title 'No shadow copies (VSS) present' `
+            -Recommendation 'Set up previous versions or use backup software - shadow copies enable file-level restore.' | Out-Null
     } else {
         $dates = @([regex]::Matches($r.Output, '\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}') | ForEach-Object { $_.Value })
         $newest = ($dates | Sort-Object -Descending | Select-Object -First 1)
@@ -134,7 +134,7 @@ function Test-Backup {
                     Add-Finding -Category 'Storage' -Id 'STO-BKP-001' -Severity 'HIGH' `
                         -Title ("Windows Server Backup: letzte Sicherung vor {0} Tagen" -f $age) `
                         -Evidence ("Neueste Version: {0}" -f $newest.ToString('yyyy-MM-dd')) `
-                        -Recommendation 'Sicherungsplan pruefen - ohne aktuelles Backup ist keine Wiederherstellung moeglich.' | Out-Null
+                        -Recommendation 'Check the backup plan - without a current backup no restore is possible.' | Out-Null
                 } else {
                     Add-Finding -Category 'Storage' -Id 'STO-BKP-001' -Severity 'OK' `
                         -Title ("Windows Server Backup aktuell (letzte Sicherung vor {0} Tagen)" -f $age) | Out-Null
@@ -142,13 +142,13 @@ function Test-Backup {
             }
         } else {
             Add-Finding -Category 'Storage' -Id 'STO-BKP-001' -Severity 'MEDIUM' `
-                -Title 'Keine Windows-Server-Backups gefunden' `
-                -Recommendation 'Sicherungsstrategie pruefen (Windows Server Backup, Veeam, SQL-Backups, SAP-Backups). Dokumentieren, WAS gesichert wird.' | Out-Null
+                -Title 'No Windows Server backups found' `
+                -Recommendation 'Check the backup strategy (Windows Server Backup, Veeam, SQL backups, SAP backups). Document WHAT is backed up.' | Out-Null
         }
     } else {
         Add-Finding -Category 'Storage' -Id 'STO-BKP-000' -Severity 'SKIPPED' `
-            -Title 'wbadmin nicht verfuegbar (kein Windows Server Backup installiert)' `
-            -Recommendation 'Backup-Loesung dokumentieren und letzte erfolgreiche Sicherung pruefen.' | Out-Null
+            -Title 'wbadmin not available (Windows Server Backup not installed)' `
+            -Recommendation 'Document the backup solution and check the last successful backup.' | Out-Null
     }
 
     # Backup-Ereignisse
@@ -159,14 +159,14 @@ function Test-Backup {
             Add-Finding -Category 'Storage' -Id 'STO-BKP-002' -Severity 'HIGH' `
                 -Title ("Backup-Ereignisse mit Fehlern: {0}" -f $errors.Count) `
                 -Detail (Trunc (($errors | Select-Object -First 5 | ForEach-Object { "ID {0}: {1}" -f $_.Id, (Trunc $_.Message 250) }) -join ' | ') 800) `
-                -Recommendation 'Backup-Fehler beheben - ein fehlerhaftes Backup ist kein Backup.' | Out-Null
+                -Recommendation 'Fix backup errors - a broken backup is no backup.' | Out-Null
         }
     } catch { }
 }
 
 function Test-BitLocker {
     if (-not (Get-CommandSafe 'manage-bde.exe')) {
-        Add-Finding -Category 'Storage' -Id 'STO-BL-000' -Severity 'SKIPPED' -Title 'manage-bde nicht verfuegbar - BitLocker-Pruefung uebersprungen' | Out-Null
+        Add-Finding -Category 'Storage' -Id 'STO-BL-000' -Severity 'SKIPPED' -Title 'manage-bde not available - BitLocker check skipped' | Out-Null
         return
     }
     $r = Invoke-Native -FilePath 'manage-bde.exe' -Arguments @('-status') -TimeoutSec 60
@@ -184,7 +184,7 @@ function Test-BitLocker {
             -Title ("BitLocker aktiv auf {0} Volume(s)" -f $encrypted.Count) | Out-Null
     } else {
         Add-Finding -Category 'Storage' -Id 'STO-BL-001' -Severity 'INFO' `
-            -Title 'BitLocker nicht konfiguriert (Volumes unverschluesselt)' `
+            -Title 'BitLocker not configured (volumes unencrypted)' `
             -Recommendation 'Verschluesselung je nach Sicherheitsanforderung aktivieren; Recovery-Key sicher hinterlegen.' | Out-Null
     }
 }

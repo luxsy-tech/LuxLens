@@ -7,9 +7,9 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.0.0'
-$script:WanLiveLog   = $null   # Live-Protokolldatei fuer die GUI
-$script:WanLiveJsonl = $null   # Live-Befundedatei (JSONL) fuer die GUI
+$script:ToolVersion  = '1.1.0'
+$script:WanLiveLog   = $null   # live log file for the GUI
+$script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
 function Write-LiveFile {
     param([string]$Text)
@@ -205,10 +205,10 @@ function Invoke-Check {
     } catch {
         Add-Finding -Category $Category -Id $(if ($Id) { $Id } else { 'GEN-EXC' }) `
             -Severity 'MEDIUM' `
-            -Title ("Pruefung fehlgeschlagen: {0}" -f $Name) `
+            -Title ("Check failed: {0}" -f $Name) `
             -Detail ("Exception: {0}" -f $_.Exception.Message) `
             -Evidence (Trunc $_.ScriptStackTrace 800) `
-            -Recommendation 'Pruefung manuell nachholen oder Fehler im Transcript suchen.' | Out-Null
+            -Recommendation 'Repeat the check manually or look for the error in the transcript.' | Out-Null
     }
     $sw.Stop()
     [void]$script:CheckResults.Add([pscustomobject]@{
@@ -228,7 +228,7 @@ function Save-Raw {
     )
     if (-not $script:Ctx -or -not $script:Ctx.RawDir) { return $null }
     if ($TruncateChars -gt 0 -and $Content.Length -gt $TruncateChars) {
-        $Content = $Content.Substring(0, $TruncateChars) + "`r`n[... gekuerzt ...]"
+        $Content = $Content.Substring(0, $TruncateChars) + "`r`n[... truncated ...]"
     }
     $dir = $script:Ctx.RawDir
     if ($SubDir) { $dir = Join-Path $script:Ctx.RawDir $SubDir }
@@ -303,7 +303,7 @@ function Invoke-External {
     if ($r.Error -and $r.Error -ne 'TIMEOUT') { $text += "`r`n--- STDERR ---`r`n" + $r.Error }
     if ($r.TimedOut) { $text += "`r`n--- TIMEOUT nach $TimeoutSec s ---" }
     if ($TruncateChars -gt 0 -and $text.Length -gt $TruncateChars) {
-        $text = $text.Substring(0, $TruncateChars) + "`r`n[... gekuerzt ...]"
+        $text = $text.Substring(0, $TruncateChars) + "`r`n[... truncated ...]"
     }
     Save-Raw -Name $Name -Content $text -SubDir $SubDir | Out-Null
     return $text
@@ -374,53 +374,53 @@ function Save-EventDump {
 function Get-KnownEventInfo {
     param([int]$EventId, [string]$LogName = '')
     $kb = @{
-        '41'    = @{ S = 'HIGH';  T = 'Kernel-Power 41: System wurde unerwartet neu gestartet'; R = 'Stromausfall, Bluescreen oder erzwungener Neustart pruefen (BugCheck 1001, Ereignis 6008).' }
-        '6008'  = @{ S = 'HIGH';  T = 'Unerwartetes Herunterfahren (6008)'; R = 'Ueberpruefen, ob Stromversorgung, Hardware oder Updates den Neustart erzwungen haben.' }
-        '6005'  = @{ S = 'INFO';  T = 'Ereignisprotokolldienst gestartet (6005 = Systemstart)'; R = 'Zur Uptime-/Neustarthistorie.' }
-        '6006'  = @{ S = 'INFO';  T = 'Ereignisprotokolldienst beendet (6006 = sauberes Herunterfahren)'; R = 'Zur Neustarthistorie.' }
-        '1001'  = @{ S = 'HIGH';  T = 'BugCheck / Absturz (1001)'; R = 'MEMORY.DMP bzw. Minidump analysieren, Treiber/Updates pruefen.' }
-        '7'     = @{ S = 'CRITICAL'; T = 'Datentraeger-Controller Fehler (Disk 7)'; R = 'Festplatte/Controller/Kabel pruefen, Backups verifizieren.' }
-        '51'    = @{ S = 'CRITICAL'; T = 'Schreibfehler auf Datentraeger (Disk 51)'; R = 'Datentraeger-Hardware pruefen (SMART/PhysicalDisk Health), ggf. ersetzen.' }
-        '55'    = @{ S = 'CRITICAL'; T = 'NTFS-Dateisystemfehler (55)'; R = 'chkdsk ausfuehren, Datentraeger pruefen.' }
-        '129'   = @{ S = 'HIGH';  T = 'Reset eines Storage-Treibers (129)'; R = 'Treiber/Firmware des Storage-Controllers aktualisieren.' }
-        '153'   = @{ S = 'MEDIUM'; T = 'IO-Operation verzögert/retry (153)'; R = 'Storage-Performance (Latenzen) pruefen.' }
-        '2019'  = @{ S = 'HIGH';  T = 'Server-Speicherleck (Srv 2019)'; R = 'Nonpaged-Pool-Auslastung pruefen, Treiber/SMB-Clients untersuchen.' }
-        '2020'  = @{ S = 'MEDIUM'; T = 'Paged-Pool knapp (Srv 2020)'; R = 'Speicherverbrauch analysieren.' }
-        '2022'  = @{ S = 'MEDIUM'; T = 'SMB-Server konnte nicht alle Verbindungen bereitstellen'; R = 'Maximalverbindungen/Sitzungslimit pruefen.' }
-        '5719'  = @{ S = 'HIGH';  T = 'NETLOGON: Kein Domänencontroller erreichbar (5719)'; R = 'Netzwerk/DNS/Ereignisprotokoll des DC pruefen, sicheren Kanal (Secure Channel) testen.' }
-        '5805'  = @{ S = 'HIGH';  T = 'NETLOGON: Anmelde-/Computerkonto-Authentifizierung fehlgeschlagen (5805)'; R = 'Computerkonto-Passwort neu setzen (Reset-ComputerMachinePassword) oder Domänenbeitritt pruefen.' }
-        '3210'  = @{ S = 'HIGH';  T = 'NETLOGON: Sicheres Passwort konnte nicht mit DC abgeglichen werden'; R = 'Secure Channel reparieren.' }
-        '1057'  = @{ S = 'MEDIUM'; T = 'Gruppenrichtlinien: Objekt konnte nicht gelesen werden (1057)'; R = 'SYSVOL-Replikation und Berechtigungen der GPO pruefen.' }
-        '1058'  = @{ S = 'MEDIUM'; T = 'Gruppenrichtlinien: gpt.ini konnte nicht gelesen werden (1058)'; R = 'SYSVOL-Zugriff/DFS-R replikation pruefen.' }
-        '36'    = @{ S = 'MEDIUM'; T = 'W32Time: Zeitabgleich fehlgeschlagen (36)'; R = 'Zeitquelle konfigurieren (w32tm /configuration), Firewall UDP 123.' }
-        '47'    = @{ S = 'MEDIUM'; T = 'W32Time: Keine Zeitquelle konfiguriert'; R = 'w32tm /config /manualpeerlist:<Quelle> /syncfromflags:manual' }
-        '50'    = @{ S = 'MEDIUM'; T = 'W32Time: Zeitdifferenz zu gross'; R = 'Zeitsynchronisation pruefen (Kerberos toleriert nur +/- 5 Min).' }
-        '7000'  = @{ S = 'HIGH';  T = 'Dienst konnte nicht gestartet werden (7000)'; R = 'Abhaengigkeiten und Anmeldedaten des Dienstes pruefen.' }
-        '7001'  = @{ S = 'HIGH';  T = 'Abhaengiger Dienst konnte nicht gestartet werden (7001)'; R = 'Abhaengigkeiten pruefen.' }
-        '7009'  = @{ S = 'HIGH';  T = 'Zeitueberschreitung beim Start eines Dienstes (7009)'; R = 'Dienst manuell starten, Fehlermeldung suchen.' }
-        '7011'  = @{ S = 'HIGH';  T = 'Zeitueberschreitung bei Dienstantwort (7011)'; R = 'Dienst haengt - Neustart/Update des Dienstes pruefen.' }
-        '7022'  = @{ S = 'HIGH';  T = 'Dienst haengt beim Start (7022)'; R = 'Dienst und Abhaengigkeiten analysieren.' }
-        '7023'  = @{ S = 'MEDIUM'; T = 'Dienst wurde mit Fehler beendet (7023)'; R = 'Fehlerdetails im Ereignistext suchen.' }
-        '7024'  = @{ S = 'MEDIUM'; T = 'Dienst beendet mit service-spezifischem Fehler (7024)'; R = 'Servicefehler-Code nachschlagen.' }
-        '7026'  = @{ S = 'MEDIUM'; T = 'Starttreiber konnte nicht geladen werden (7026)'; R = 'Nicht benoetigte Starttreiber entfernen (msconfig/services).' }
-        '7031'  = @{ S = 'HIGH';  T = 'Dienst wurde unerwartet beendet (7031)'; R = 'Dienstabstuerze analysieren (7031/7034), Dumps sichern.' }
-        '7034'  = @{ S = 'HIGH';  T = 'Dienst wurde unerwartet beendet (7034)'; R = 'Dienstabstuerze analysieren.' }
-        '4625'  = @{ S = 'MEDIUM'; T = 'Fehlgeschlagene Anmeldung (4625)'; R = 'Bei haeufigen Fehlversuchen: Brute-Force/Passwortprobleme pruefen.' }
-        '4740'  = @{ S = 'MEDIUM'; T = 'Konto gesperrt (4740)'; R = 'Sperrursache (Quell-PC) pruefen, Konto entsperren.' }
-        '4771'  = @{ S = 'MEDIUM'; T = 'Kerberos-Vorauthentifizierung fehlgeschlagen (4771)'; R = 'Passwort/Zeitsynchronisation des Clients pruefen.' }
-        '4768'  = @{ S = 'INFO';  T = 'Kerberos-TGT-Anforderung (4768)'; R = 'Bei Fehlercodes: Kerberos-Infrastruktur pruefen.' }
-        '2213'  = @{ S = 'HIGH';  T = 'DFS-R: Replikation angehalten (2213)'; R = 'DFS-R mit "wmic /namespace:\\root\microsoftdfs path dfsrVolumeConfig where volumeGuid=... call resume" fortsetzen.' }
-        '4012'  = @{ S = 'CRITICAL'; T = 'DFS-R: Replikation wegen Offlinezeit angehalten (4012)'; R = 'SYSVOL/DFS-R Initialisierung noetig - keine automatische Reparatur.' }
-        '5002'  = @{ S = 'HIGH';  T = 'DFS-R: Verbindungsfehler (5002)'; R = 'RPC/Ports/Firewall zwischen DCs pruefen.' }
-        '4'     = @{ S = 'INFO';  T = 'Sicherungsoperation erfolgreich (Backup-Event 4)'; R = 'Backup-Historie dokumentieren.' }
-        '20'    = @{ S = 'HIGH';  T = 'Windows Update: Installation fehlgeschlagen (WU 20/43)'; R = 'Fehlercode suchen, WSUS-Erreichbarkeit pruefen, DISM/SFC durchfuehren.' }
-        '43'    = @{ S = 'HIGH';  T = 'Windows Update: Installation fehlgeschlagen (43)'; R = 'Update-Fehlercode analysieren.' }
-        '1000'  = @{ S = 'MEDIUM'; T = 'Anwendung abgestuerzt (Application Error 1000)'; R = 'Betroffene Anwendung aktualisieren/neu installieren, Dump analysieren.' }
-        'Application/1001' = @{ S = 'MEDIUM'; T = 'Fehlerbericht zu Absturz (Application 1001)'; R = 'Zusammenfassung des Fehlerberichts pruefen.' }
-        'Application/1000' = @{ S = 'MEDIUM'; T = 'Anwendung abgestuerzt (Application Error 1000)'; R = 'Betroffene Anwendung aktualisieren/neu installieren, Dump analysieren.' }
-        '10016' = @{ S = 'LOW';   T = 'DCOM-Berechtigungsfehler (10016)'; R = 'Meist harmlos; nur bei konkreten Funktionsproblemen bereinigen.' }
-        '1056'  = @{ S = 'LOW';   T = 'DHCP: Konfigurationsproblem (1056)'; R = 'DHCP-Einstellungen pruefen.' }
-        '1796'  = @{ S = 'HIGH';  T = 'LDAP-Signierung wird nicht erzwungen (1796/1797)'; R = 'LDAPServerIntegrity=2 und LdapEnforceChannelBinding konfigurieren.' }
+        '41'    = @{ S = 'HIGH';  T = 'Kernel-Power 41: System was restarted unexpectedly'; R = 'Check for power failure, bluescreen or forced restart (BugCheck 1001, event 6008).' }
+        '6008'  = @{ S = 'HIGH';  T = 'Unexpected shutdown (6008)'; R = 'Check whether power supply, hardware or updates forced the restart.' }
+        '6005'  = @{ S = 'INFO';  T = 'Event log service started (6005 = system boot)'; R = 'For the uptime/restart history.' }
+        '6006'  = @{ S = 'INFO';  T = 'Event log service stopped (6006 = clean shutdown)'; R = 'For the restart history.' }
+        '1001'  = @{ S = 'HIGH';  T = 'BugCheck / crash (1001)'; R = 'Analyze MEMORY.DMP or the minidump, check drivers/updates.' }
+        '7'     = @{ S = 'CRITICAL'; T = 'Disk controller error (Disk 7)'; R = 'Check hard disk/controller/cables, verify backups.' }
+        '51'    = @{ S = 'CRITICAL'; T = 'Write errors on disk (Disk 51)'; R = 'Check disk hardware (SMART/PhysicalDisk health), replace if necessary.' }
+        '55'    = @{ S = 'CRITICAL'; T = 'NTFS file system error (55)'; R = 'Run chkdsk, check the disk.' }
+        '129'   = @{ S = 'HIGH';  T = 'Storage driver reset (129)'; R = 'Update the storage controller driver/firmware.' }
+        '153'   = @{ S = 'MEDIUM'; T = 'I/O operation delayed/retry (153)'; R = 'Check storage performance (latencies).' }
+        '2019'  = @{ S = 'HIGH';  T = 'Server memory leak (Srv 2019)'; R = 'Check nonpaged pool usage, investigate drivers/SMB clients.' }
+        '2020'  = @{ S = 'MEDIUM'; T = 'Paged pool low (Srv 2020)'; R = 'Analyze memory usage.' }
+        '2022'  = @{ S = 'MEDIUM'; T = 'SMB server could not provide all connections'; R = 'Check maximum connections/session limit.' }
+        '5719'  = @{ S = 'HIGH';  T = 'NETLOGON: No domain controller reachable (5719)'; R = 'Check network/DNS/event log of the DC, test the secure channel.' }
+        '5805'  = @{ S = 'HIGH';  T = 'NETLOGON: Logon/computer account authentication failed (5805)'; R = 'Reset the computer account password (Reset-ComputerMachinePassword) or check the domain join.' }
+        '3210'  = @{ S = 'HIGH';  T = 'NETLOGON: Secure password could not be reconciled with the DC'; R = 'Repair the secure channel.' }
+        '1057'  = @{ S = 'MEDIUM'; T = 'Group Policy: object could not be read (1057)'; R = 'Check SYSVOL replication and GPO permissions.' }
+        '1058'  = @{ S = 'MEDIUM'; T = 'Group Policy: gpt.ini could not be read (1058)'; R = 'Check SYSVOL access/DFS-R replication.' }
+        '36'    = @{ S = 'MEDIUM'; T = 'W32Time: Time synchronization failed (36)'; R = 'Configure the time source (w32tm /configuration), firewall UDP 123.' }
+        '47'    = @{ S = 'MEDIUM'; T = 'W32Time: No time source configured'; R = 'w32tm /config /manualpeerlist:<Quelle> /syncfromflags:manual' }
+        '50'    = @{ S = 'MEDIUM'; T = 'W32Time: Time difference too large'; R = 'Check time synchronization (Kerberos only tolerates +/- 5 min).' }
+        '7000'  = @{ S = 'HIGH';  T = 'Service could not be started (7000)'; R = 'Check the service dependencies and logon credentials.' }
+        '7001'  = @{ S = 'HIGH';  T = 'A dependent service could not be started (7001)'; R = 'Check dependencies.' }
+        '7009'  = @{ S = 'HIGH';  T = 'Timeout while starting a service (7009)'; R = 'Start the service manually, look up the error message.' }
+        '7011'  = @{ S = 'HIGH';  T = 'Timeout in service response (7011)'; R = 'Service hangs - check restart/update of the service.' }
+        '7022'  = @{ S = 'HIGH';  T = 'Service hangs at startup (7022)'; R = 'Analyze the service and its dependencies.' }
+        '7023'  = @{ S = 'MEDIUM'; T = 'Service terminated with an error (7023)'; R = 'Look for error details in the event text.' }
+        '7024'  = @{ S = 'MEDIUM'; T = 'Service terminated with service-specific error (7024)'; R = 'Look up the service error code.' }
+        '7026'  = @{ S = 'MEDIUM'; T = 'Startup driver could not be loaded (7026)'; R = 'Remove unneeded startup drivers (msconfig/services).' }
+        '7031'  = @{ S = 'HIGH';  T = 'Service terminated unexpectedly (7031)'; R = 'Analyze service crashes (7031/7034), save dumps.' }
+        '7034'  = @{ S = 'HIGH';  T = 'Service terminated unexpectedly (7034)'; R = 'Analyze service crashes.' }
+        '4625'  = @{ S = 'MEDIUM'; T = 'Failed logon (4625)'; R = 'In case of frequent failures: check for brute force/password problems.' }
+        '4740'  = @{ S = 'MEDIUM'; T = 'Account locked out (4740)'; R = 'Check the lockout source (source PC), unlock the account.' }
+        '4771'  = @{ S = 'MEDIUM'; T = 'Kerberos pre-authentication failed (4771)'; R = 'Check the client password/time synchronization.' }
+        '4768'  = @{ S = 'INFO';  T = 'Kerberos TGT request (4768)'; R = 'In case of error codes: check the Kerberos infrastructure.' }
+        '2213'  = @{ S = 'HIGH';  T = 'DFS-R: Replication stopped (2213)'; R = 'Resume DFS-R with "wmic /namespace:\\root\microsoftdfs path dfsrVolumeConfig where volumeGuid=... call resume".' }
+        '4012'  = @{ S = 'CRITICAL'; T = 'DFS-R: Replication stopped due to offline time (4012)'; R = 'SYSVOL/DFS-R initialization required - no automatic repair.' }
+        '5002'  = @{ S = 'HIGH';  T = 'DFS-R: Connection error (5002)'; R = 'Check RPC/ports/firewall between the DCs.' }
+        '4'     = @{ S = 'INFO';  T = 'Backup operation successful (backup event 4)'; R = 'Document the backup history.' }
+        '20'    = @{ S = 'HIGH';  T = 'Windows Update: Installation failed (WU 20/43)'; R = 'Look up the error code, check WSUS reachability, run DISM/SFC.' }
+        '43'    = @{ S = 'HIGH';  T = 'Windows Update: Installation failed (43)'; R = 'Analyze the update error code.' }
+        '1000'  = @{ S = 'MEDIUM'; T = 'Application crashed (Application Error 1000)'; R = 'Update/reinstall the affected application, analyze the dump.' }
+        'Application/1001' = @{ S = 'MEDIUM'; T = 'Error report for crash (Application 1001)'; R = 'Check the error report summary.' }
+        'Application/1000' = @{ S = 'MEDIUM'; T = 'Application crashed (Application Error 1000)'; R = 'Update/reinstall the affected application, analyze the dump.' }
+        '10016' = @{ S = 'LOW';   T = 'DCOM permission error (10016)'; R = 'Usually harmless; only fix in case of concrete functional problems.' }
+        '1056'  = @{ S = 'LOW';   T = 'DHCP: configuration problem (1056)'; R = 'Check DHCP settings.' }
+        '1796'  = @{ S = 'HIGH';  T = 'LDAP signing is not enforced (1796/1797)'; R = 'Configure LDAPServerIntegrity=2 and LdapEnforceChannelBinding.' }
     }
     $k = [string]$EventId
     if ($LogName -and $kb.ContainsKey("$LogName/$k")) { return $kb["$LogName/$k"] }
@@ -526,34 +526,34 @@ function Write-AiReport {
     $bySev = @{}
     foreach ($f in $findings) { $bySev[$f.Severity] = 1 + $bySev[$f.Severity] }
 
-    [void]$sb.AppendLine('# Windows-Analyse-Bericht - LuxLens v' + $script:ToolVersion)
+    [void]$sb.AppendLine('# Windows Analysis Report - LuxLens v' + $script:ToolVersion)
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('> Dieser Bericht ist als KI-Eingabe gedacht. Er enthaelt alle gesammelten Befunde,')
-    [void]$sb.AppendLine('> Beweise, Rohdaten-Auszuege und Reparaturvorschlaege. Rohdaten liegen im Ordner ``RawExports\``.')
+    [void]$sb.AppendLine('> This report is intended as AI input. It contains all collected findings,')
+    [void]$sb.AppendLine('> evidence, raw data excerpts and repair suggestions. Raw data is in the ``RawExports\`` folder.')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('## 1. Systemprofil')
+    [void]$sb.AppendLine('## 1. System Profile')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('| Merkmal | Wert |')
+    [void]$sb.AppendLine('| Property | Value |')
     [void]$sb.AppendLine('|---|---|')
     $c = $script:Ctx
     [void]$sb.AppendLine(('| Hostname | {0} |' -f $c.Hostname))
-    [void]$sb.AppendLine(('| Domäne/Arbeitsgruppe | {0} ({1}) |' -f $c.Domain, $c.DomainRoleName))
-    [void]$sb.AppendLine(('| Betriebssystem | {0} (Build {1}) |' -f $c.OS, $c.BuildNumber))
-    [void]$sb.AppendLine(('| Installiert am | {0} |' -f $c.OSInstallDate))
-    [void]$sb.AppendLine(('| Letzter Start | {0} (vor {1} Tagen) |' -f $c.LastBoot.ToString('yyyy-MM-dd HH:mm:ss'), $c.UptimeDays))
+    [void]$sb.AppendLine(('| Domain/Workgroup | {0} ({1}) |' -f $c.Domain, $c.DomainRoleName))
+    [void]$sb.AppendLine(('| Operating System | {0} (Build {1}) |' -f $c.OS, $c.BuildNumber))
+    [void]$sb.AppendLine(('| Installed on | {0} |' -f $c.OSInstallDate))
+    [void]$sb.AppendLine(('| Last Boot | {0} (vor {1} Tagen) |' -f $c.LastBoot.ToString('yyyy-MM-dd HH:mm:ss'), $c.UptimeDays))
     [void]$sb.AppendLine(('| Hardware | {0} {1} |' -f $c.Manufacturer, $c.Model))
     [void]$sb.AppendLine(('| CPU | {0} ({1} Kerne / {2} Threads) |' -f $c.CPU, $c.CPUCores, $c.CPULogical))
-    [void]$sb.AppendLine(('| RAM gesamt | {0} GB |' -f $c.TotalRAM_GB))
-    [void]$sb.AppendLine(('| Zeitzone | {0} |' -f $c.TimeZone))
-    [void]$sb.AppendLine(('| IP-Adressen | {0} |' -f ($c.IPAddresses -join ', ')))
-    [void]$sb.AppendLine(('| Administrator-Modus | {0} |' -f $c.IsAdmin))
+    [void]$sb.AppendLine(('| Total RAM | {0} GB |' -f $c.TotalRAM_GB))
+    [void]$sb.AppendLine(('| Time Zone | {0} |' -f $c.TimeZone))
+    [void]$sb.AppendLine(('| IP Addresses | {0} |' -f ($c.IPAddresses -join ', ')))
+    [void]$sb.AppendLine(('| Administrator Mode | {0} |' -f $c.IsAdmin))
     [void]$sb.AppendLine(('| PowerShell | {0} |' -f $c.PSVersion))
-    [void]$sb.AppendLine(('| Analyse erstellt am | {0} |' -f $c.AnalyzedAt))
+    [void]$sb.AppendLine(('| Analysis Created | {0} |' -f $c.AnalyzedAt))
     [void]$sb.AppendLine('')
 
-    [void]$sb.AppendLine('## 2. Zusammenfassung')
+    [void]$sb.AppendLine('## 2. Summary')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('| Schweregrad | Anzahl |')
+    [void]$sb.AppendLine('| Severity | Count |')
     [void]$sb.AppendLine('|---|---|')
     foreach ($sev in @('CRITICAL','HIGH','MEDIUM','LOW','INFO','OK','SKIPPED')) {
         $n = 0; if ($bySev.ContainsKey($sev)) { $n = $bySev[$sev] }
@@ -562,13 +562,13 @@ function Write-AiReport {
     [void]$sb.AppendLine('')
 
     $top = @($sorted | Where-Object { $_.Severity -in @('CRITICAL','HIGH','MEDIUM') })
-    [void]$sb.AppendLine('### Prioritaeten (CRITICAL / HIGH / MEDIUM)')
+    [void]$sb.AppendLine('### Priorities (CRITICAL / HIGH / MEDIUM)')
     [void]$sb.AppendLine('')
     if ($top.Count -eq 0) {
-        [void]$sb.AppendLine('_Keine kritischen oder auffaelligen Probleme gefunden._')
+        [void]$sb.AppendLine('_No critical or notable problems found._')
         [void]$sb.AppendLine('')
     } else {
-        [void]$sb.AppendLine('| # | Schweregrad | Kategorie | Titel | Kurz-Empfehlung |')
+        [void]$sb.AppendLine('| # | Severity | Category | Title | Short Recommendation |')
         [void]$sb.AppendLine('|---|---|---|---|---|')
         $i = 1
         foreach ($f in $top) {
@@ -578,13 +578,13 @@ function Write-AiReport {
         [void]$sb.AppendLine('')
     }
 
-    [void]$sb.AppendLine('## 3. Detailbefunde nach Kategorie')
+    [void]$sb.AppendLine('## 3. Detailed Findings by Category')
     [void]$sb.AppendLine('')
     $categories = @($sorted | Select-Object -ExpandProperty Category -Unique | Sort-Object)
     foreach ($cat in $categories) {
         [void]$sb.AppendLine(('### {0}' -f $cat))
         [void]$sb.AppendLine('')
-        [void]$sb.AppendLine('| ID | Schweregrad | Titel | Details / Beweis | Empfehlung | Fix-Befehle |')
+        [void]$sb.AppendLine('| ID | Severity | Title | Details / Evidence | Recommendation | Fix Commands |')
         [void]$sb.AppendLine('|---|---|---|---|---|---|')
         foreach ($f in @($sorted | Where-Object { $_.Category -eq $cat })) {
             $detailText = $f.Detail
@@ -602,9 +602,9 @@ function Write-AiReport {
         [void]$sb.AppendLine('')
     }
 
-    [void]$sb.AppendLine('## 4. Rohdaten-Auszuege (gekuerzt)')
+    [void]$sb.AppendLine('## 4. Raw Data Excerpts (truncated)')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine(('Vollstaendige Dateien: {0} Dateien im Ordner ``RawExports\`` (siehe Anhang).' -f @($script:RawFiles).Count))
+    [void]$sb.AppendLine(('Complete files: {0} files in the ``RawExports\`` folder (see appendix).' -f @($script:RawFiles).Count))
     [void]$sb.AppendLine('')
     $rawToShow = @($script:RawFiles) | Select-Object -First 25
     foreach ($r in $rawToShow) {
@@ -612,7 +612,7 @@ function Write-AiReport {
         try { $content = Get-Content -LiteralPath $r.Path -Raw -ErrorAction Stop } catch { }
         if ($content) {
             $preview = $content
-            if ($preview.Length -gt 2500) { $preview = $preview.Substring(0, 2500) + "`r`n[... gekuerzt ...]" }
+            if ($preview.Length -gt 2500) { $preview = $preview.Substring(0, 2500) + "`r`n[... truncated ...]" }
             [void]$sb.AppendLine(('#### {0}' -f ($r.SubDir + '/' + $r.Name).TrimStart('/')))
             [void]$sb.AppendLine('')
             [void]$sb.AppendLine('```')
@@ -622,42 +622,42 @@ function Write-AiReport {
         }
     }
 
-    [void]$sb.AppendLine('## 5. Anhang: gesammelte Rohdaten')
+    [void]$sb.AppendLine('## 5. Appendix: Collected Raw Data')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('| Datei | Unterverzeichnis | Groesse (Bytes) |')
+    [void]$sb.AppendLine('| File | Subdirectory | Size (Bytes) |')
     [void]$sb.AppendLine('|---|---|---|')
     foreach ($r in @($script:RawFiles) | Sort-Object SubDir, Name) {
         [void]$sb.AppendLine(('| {0} | {1} | {2} |' -f $r.Name, $r.SubDir, $r.Bytes))
     }
     [void]$sb.AppendLine('')
 
-    [void]$sb.AppendLine('## 6. Pruefliste der durchgefuehrten Checks')
+    [void]$sb.AppendLine('## 6. List of Executed Checks')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('| Pruefung | Kategorie | Dauer (s) |')
+    [void]$sb.AppendLine('| Check | Category | Duration (s) |')
     [void]$sb.AppendLine('|---|---|---|')
     foreach ($r in @($script:CheckResults)) {
         [void]$sb.AppendLine(('| {0} | {1} | {2} |' -f $r.Name, $r.Category, $r.Seconds))
     }
     [void]$sb.AppendLine('')
 
-    [void]$sb.AppendLine('## 7. Anweisungen fuer die KI-Analyse')
+    [void]$sb.AppendLine('## 7. Instructions for the AI Analysis')
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine('```text')
-    [void]$sb.AppendLine('Du bist erfahrener Windows-Server-Administrator (AD/Domäne, RDP/RDS, SQL Server, SAP Business One).')
-    [void]$sb.AppendLine('Analysiere den obigen Analyse-Bericht eines Windows-Servers:')
+    [void]$sb.AppendLine('You are an experienced Windows server administrator (AD/domain, RDP/RDS, SQL Server, SAP Business One).')
+    [void]$sb.AppendLine('Analyze the analysis report of a Windows server above:')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('1. Liste ALLE CRITICAL/HIGH/MEDIUM-Probleme nach Dringlichkeit priorisiert auf.')
-    [void]$sb.AppendLine('2. Gib zu jedem Problem eine kurze Ursachen-Hypothese basierend auf den Beweisen.')
-    [void]$sb.AppendLine('3. Erstelle einen konkreten Reparaturplan mit exakten PowerShell-Befehlen (Schritt fuer Schritt, sicher, reversibel).')
-    [void]$sb.AppendLine('4. Erkenne Zusammenhaenge zwischen Befunden (z.B. Zeitabweichung -> Kerberos-Fehler -> RDP-Login fehlgeschlagen).')
-    [void]$sb.AppendLine('5. Weise auf fehlende Informationen hin, die fuer die Fehlersuche zusaetzlich benoetigt werden,')
-    [void]$sb.AppendLine('   und nenne genau den Befehl/Die Datei, die dafuer benoetigt wird.')
-    [void]$sb.AppendLine('6. Antworte auf Deutsch. Formatiere als Tabelle: Prioritaet | Problem | Ursache | Massnahme | Befehl.')
+    [void]$sb.AppendLine('1. List ALL CRITICAL/HIGH/MEDIUM problems prioritized by urgency.')
+    [void]$sb.AppendLine('2. Give a short root-cause hypothesis for each problem based on the evidence.')
+    [void]$sb.AppendLine('3. Create a concrete repair plan with exact PowerShell commands (step by step, safe, reversible).')
+    [void]$sb.AppendLine('4. Identify connections between findings (e.g. time drift -> Kerberos errors -> RDP login failure).')
+    [void]$sb.AppendLine('5. Point out missing information that is needed for further troubleshooting,')
+    [void]$sb.AppendLine('   and name the exact command/file that is required for it.')
+    [void]$sb.AppendLine('6. Answer in English. Format as a table: Priority | Problem | Cause | Action | Command.')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('Wenn weitere Rohdaten benoetigt werden: siehe Anhang "Rohdaten" und Ordner RawExports\.')
+    [void]$sb.AppendLine('If more raw data is needed: see appendix "Raw Data" and the RawExports\ folder.')
     [void]$sb.AppendLine('```')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('_Automatisch erstellt von LuxLens v' + $script:ToolVersion + ' am ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '._')
+    [void]$sb.AppendLine('_Automatically generated by LuxLens v' + $script:ToolVersion + ' on ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '._')
 
     Set-Content -LiteralPath $Path -Value $sb.ToString() -Encoding UTF8
 }
@@ -678,7 +678,7 @@ function Write-JsonReport {
 
 function Write-ConsoleSummary {
     param([string]$ReportPath, [string]$JsonPath)
-    Write-Section 'ZUSAMMENFASSUNG'
+    Write-Section 'SUMMARY'
 
     $bySev = @{}
     foreach ($f in @($script:Findings)) { $bySev[$f.Severity] = 1 + $bySev[$f.Severity] }
@@ -696,18 +696,18 @@ function Write-ConsoleSummary {
     $crit = @($script:Findings | Where-Object { $_.Severity -in @('CRITICAL','HIGH') })
     if ($crit.Count -gt 0) {
         Write-Host ''
-        Write-Host '   Dringende Punkte:' -ForegroundColor White
+        Write-Host '   Urgent items:' -ForegroundColor White
         foreach ($f in ($crit | Select-Object -First 12)) {
             Write-Host ("     [{0,-8}] {1}" -f $f.Severity, $f.Title) -ForegroundColor $(if ($f.Severity -eq 'CRITICAL') { 'Red' } else { 'DarkYellow' })
         }
     } else {
         Write-Host ''
-        Write-Host '   Keine kritischen oder auffaelligen Probleme gefunden.' -ForegroundColor Green
+        Write-Host '   No critical or notable problems found.' -ForegroundColor Green
     }
 
     Write-Host ''
     Write-Host ('   Bericht : ' + $ReportPath) -ForegroundColor White
     Write-Host ('   JSON    : ' + $JsonPath) -ForegroundColor White
-    Write-Host ('   Rohdaten: ' + $script:Ctx.RawDir) -ForegroundColor White
+    Write-Host ('   Raw data: ' + $script:Ctx.RawDir) -ForegroundColor White
     Write-Host ''
 }

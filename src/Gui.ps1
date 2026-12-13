@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  LuxLens - Gui.ps1
-#  Grafische Oberflaeche (Windows Forms): Analyse, Reparatur, Berichte
+#  Grafische Oberflaeche (Windows Forms): Analysis, Reparatur, Berichte
 #  Layout mit TableLayoutPanel (groessenunabhaengig, keine Splitter-Fehler)
 # ============================================================================
 
@@ -80,6 +80,7 @@ function New-GuiButton {
     $b.FlatAppearance.BorderSize = 1
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.Margin = New-Object System.Windows.Forms.Padding(4, 2, 4, 2)
+    $b.UseMnemonic = $false
     switch ($Style) {
         'Primary' {
             $b.BackColor = $script:Theme.Accent
@@ -113,7 +114,7 @@ function New-GuiButton {
 }
 
 function Set-ButtonEnabled {
-    # "Weiches" Deaktivieren: bleibt sichtbar/lesbar (kein graues System-Disabled-Rendering)
+    # "Weiches" Disable: bleibt sichtbar/lesbar (kein graues System-Disabled-Rendering)
     param($Button, [bool]$On, [string]$Style = 'Secondary')
     if (-not $Button) { return }
     $Button.Tag = $(if ($On) { 'on' } else { 'off' })
@@ -167,7 +168,7 @@ function Enable-DarkListView {
         $e.Graphics.FillRectangle($brush, $e.Bounds)
         $rect = New-Object System.Drawing.Rectangle(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 8), $e.Bounds.Height)
         $font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
-        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Header.Text, $font, $rect, $script:Theme.TextDim, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left)
+        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Header.Text, $font, $rect, $script:Theme.TextDim, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)
         $pen = New-Object System.Drawing.Pen($script:Theme.Border)
         $e.Graphics.DrawRectangle($pen, $e.Bounds.X, $e.Bounds.Y, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1))
     })
@@ -178,7 +179,7 @@ function Enable-DarkListView {
         $brush = New-Object System.Drawing.SolidBrush($bg)
         $e.Graphics.FillRectangle($brush, $e.Bounds)
         $rect = New-Object System.Drawing.Rectangle(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 8), $e.Bounds.Height)
-        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Item.Text, $sender.Font, $rect, $script:Theme.Text, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left)
+        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Item.Text, $sender.Font, $rect, $script:Theme.Text, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)
     })
     $List.Add_DrawSubItem({
         param($sender, $e)
@@ -190,7 +191,7 @@ function Enable-DarkListView {
         if ($e.Item.SubItems.Count -gt $e.ColumnIndex) { $text = $e.Item.SubItems[$e.ColumnIndex].Text }
         $rect = New-Object System.Drawing.Rectangle(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 8), $e.Bounds.Height)
         $color = if ($e.ColumnIndex -eq 1) { $script:Theme.TextDim } else { $script:Theme.Text }
-        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $text, $sender.Font, $rect, $color, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left)
+        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $text, $sender.Font, $rect, $color, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)
     })
     # Letzte Spalte auffuellen (verhindert hellen Reststreifen im Kopf)
     $List.Add_Resize({
@@ -268,7 +269,7 @@ function Enable-DarkTabs {
         if ($sender.TabPages.Count -gt $e.Index) { $tabText = $sender.TabPages[$e.Index].Text }
         $color = if ($isSelected) { $script:Theme.Text } else { $script:Theme.TextMuted }
         $rect = New-Object System.Drawing.Rectangle($e.Bounds.X, ($e.Bounds.Y + 3), $e.Bounds.Width, ($e.Bounds.Height - 3))
-        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $tabText, $sender.Font, $rect, $color, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::HorizontalCenter)
+        [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $tabText, $sender.Font, $rect, $color, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)
         # Hellen Reststreifen rechts des letzten Reiters uebermalen
         if ($e.Index -eq ($sender.TabPages.Count - 1) -and $e.Bounds.Right -lt $sender.Width) {
             $rest = New-Object System.Drawing.Rectangle($e.Bounds.Right, $e.Bounds.Y, ($sender.Width - $e.Bounds.Right), $e.Bounds.Height)
@@ -305,7 +306,7 @@ function Start-GuiProcess {
         [System.Text.Encoding]$Encoding
     )
     if ($script:GuiState.Async) {
-        [System.Windows.Forms.MessageBox]::Show('Es laeuft bereits ein Vorgang.', 'Hinweis', 'OK', 'Information') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show('An operation is already running.', 'Note', 'OK', 'Information') | Out-Null
         return
     }
     try {
@@ -324,7 +325,7 @@ function Start-GuiProcess {
         $p.StartInfo = $psi
         $p.Start() | Out-Null
     } catch {
-        [System.Windows.Forms.MessageBox]::Show(("Vorgang konnte nicht gestartet werden: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show(("Could not start the operation: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
         return
     }
 
@@ -420,7 +421,7 @@ function Refresh-FindingGrid {
         }
         if ($show) { Add-FindingRow $grid $f; $shown++ }
     }
-    $g.lblResultCount.Text = ("Treffer: {0} von {1}" -f $shown, @($script:GuiState.AllFindings).Count)
+    $g.lblResultCount.Text = ("Matches: {0} of {1}" -f $shown, @($script:GuiState.AllFindings).Count)
 }
 
 function Update-PerformanceState {
@@ -436,74 +437,74 @@ function Update-PerformanceState {
             [void]$g.perfList.Items.Add($item)
         }
         $g.perfList.EndUpdate()
-        $g.statusLabel.Text = 'Performance-Zustand aktualisiert.'
+        $g.statusLabel.Text = 'Performance state refreshed.'
     } catch {
         $g.perfList.EndUpdate()
-        [System.Windows.Forms.MessageBox]::Show(("Zustand nicht lesbar: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Warning') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show(("Cannot read state: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Warning') | Out-Null
     }
 }
 
 function Get-RepairActionList {
     return @(
-        @{ Key = 'sfc';          Group = 'Windows-Systemdateien'; Name = 'SFC - Systemdateien pruefen & reparieren'; NeedsReboot = $false;
-           Script = 'Write-Host "SFC wird ausgefuehrt - dies dauert ca. 10-20 Minuten ..."; sfc.exe /scannow';
-           Desc = 'Ueberprueft alle geschuetzten Windows-Systemdateien und ersetzt beschaedigte.' }
-        @{ Key = 'dism_check';   Group = 'Windows-Systemdateien'; Name = 'DISM - Image-Zustand pruefen'; NeedsReboot = $false;
+        @{ Key = 'sfc';          Group = 'Windows System Files'; Name = 'SFC - Check & repair system files'; NeedsReboot = $false;
+           Script = 'Write-Host "Running SFC - this takes about 10-20 minutes ..."; sfc.exe /scannow';
+           Desc = 'Checks all protected Windows system files and replaces corrupted ones.' }
+        @{ Key = 'dism_check';   Group = 'Windows System Files'; Name = 'DISM - Check image health'; NeedsReboot = $false;
            Script = 'Dism.exe /Online /Cleanup-Image /CheckHealth';
-           Desc = 'Schnelle Pruefung, ob das Windows-Image als beschaedigt markiert ist (ca. 1-2 Min.).' }
-        @{ Key = 'dism_scan';    Group = 'Windows-Systemdateien'; Name = 'DISM - Image gruendlich scannen'; NeedsReboot = $false;
+           Desc = 'Quick check whether the Windows image is marked as corrupted (approx. 1-2 min).' }
+        @{ Key = 'dism_scan';    Group = 'Windows System Files'; Name = 'DISM - Scan image thoroughly'; NeedsReboot = $false;
            Script = 'Dism.exe /Online /Cleanup-Image /ScanHealth';
-           Desc = 'Sucht beschaedigte Komponenten im Windows-Image (ca. 5-15 Min.).' }
-        @{ Key = 'dism_repair';  Group = 'Windows-Systemdateien'; Name = 'DISM - Windows-Image reparieren'; NeedsReboot = $false;
+           Desc = 'Searches the Windows image for corrupted components (approx. 5-15 min).' }
+        @{ Key = 'dism_repair';  Group = 'Windows System Files'; Name = 'DISM - Repair Windows image'; NeedsReboot = $false;
            Script = 'Dism.exe /Online /Cleanup-Image /RestoreHealth';
-           Desc = 'Repariert das Windows-Image ueber Windows Update/WSUS (ca. 10-30 Min.).' }
-        @{ Key = 'dism_sfc';     Group = 'Windows-Systemdateien'; Name = 'Gesamtreparatur (DISM + SFC)'; NeedsReboot = $false;
-           Script = 'Write-Host "Schritt 1/2: DISM /RestoreHealth ..."; Dism.exe /Online /Cleanup-Image /RestoreHealth; Write-Host ""; Write-Host "Schritt 2/2: sfc /scannow ..."; sfc.exe /scannow; Write-Host "Gesamtreparatur abgeschlossen."';
-           Desc = 'Empfohlene Reihenfolge bei beschaedigten Systemdateien: erst Image, dann Systemdateien (ca. 20-60 Min.).' }
-        @{ Key = 'dism_cleanup'; Group = 'Windows-Systemdateien'; Name = 'Komponentenstore bereinigen'; NeedsReboot = $false;
+           Desc = 'Repairs the Windows image via Windows Update/WSUS (approx. 10-30 min).' }
+        @{ Key = 'dism_sfc';     Group = 'Windows System Files'; Name = 'Full repair (DISM + SFC)'; NeedsReboot = $false;
+           Script = 'Write-Host "Step 1/2: DISM /RestoreHealth ..."; Dism.exe /Online /Cleanup-Image /RestoreHealth; Write-Host ""; Write-Host "Step 2/2: sfc /scannow ..."; sfc.exe /scannow; Write-Host "Full repair completed."';
+           Desc = 'Recommended order for corrupted system files: image first, then system files (approx. 20-60 min).' }
+        @{ Key = 'dism_cleanup'; Group = 'Windows System Files'; Name = 'Clean up component store'; NeedsReboot = $false;
            Script = 'Dism.exe /Online /Cleanup-Image /StartComponentCleanup';
-           Desc = 'Entfernt veraltete Komponenten und spart oft mehrere GB auf C: (ca. 10-20 Min.).' }
+           Desc = 'Removes outdated components and often frees several GB on C: (approx. 10-20 min).' }
 
-        @{ Key = 'chkdsk';       Group = 'Datenträger'; Name = 'chkdsk - Datenträger pruefen (C:)'; NeedsReboot = $true;
+        @{ Key = 'chkdsk';       Group = 'Storage'; Name = 'chkdsk - Check drive (C:)'; NeedsReboot = $true;
            Script = 'cmd.exe /c "echo y| chkdsk C: /f"';
-           Desc = 'Prueft das Dateisystem auf Fehler. Bei C: erfolgt die Pruefung beim naechsten Neustart.' }
-        @{ Key = 'temp';         Group = 'Datenträger'; Name = 'TEMP-Dateien bereinigen'; NeedsReboot = $false;
-           Script = '$before = (Get-PSDrive C).Free; Get-ChildItem $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; $after = (Get-PSDrive C).Free; "Freigegeben: {0:N1} MB" -f (($after - $before) / 1MB)';
-           Desc = 'Loescht Temporaerdateien des aktuellen Benutzers und zeigt den freigegebenen Speicher.' }
+           Desc = 'Checks the file system for errors. On C: the check runs at the next restart.' }
+        @{ Key = 'temp';         Group = 'Storage'; Name = 'Clean up TEMP files'; NeedsReboot = $false;
+           Script = '$before = (Get-PSDrive C).Free; Get-ChildItem $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; $after = (Get-PSDrive C).Free; "Freed: {0:N1} MB" -f (($after - $before) / 1MB)';
+           Desc = 'Deletes temporary files of the current user and shows the freed space.' }
 
-        @{ Key = 'flushdns';     Group = 'Netzwerk'; Name = 'DNS-Cache leeren & neu registrieren'; NeedsReboot = $false;
-           Script = 'ipconfig.exe /flushdns; ipconfig.exe /registerdns; "DNS-Cache geleert, Registrierung angestossen."';
-           Desc = 'Hilft bei DNS-Aufloesungsproblemen und veralteten Eintraegen.' }
-        @{ Key = 'winsock';      Group = 'Netzwerk'; Name = 'Winsock zuruecksetzen'; NeedsReboot = $true;
+        @{ Key = 'flushdns';     Group = 'Network'; Name = 'Flush DNS cache & re-register'; NeedsReboot = $false;
+           Script = 'ipconfig.exe /flushdns; ipconfig.exe /registerdns; "DNS cache flushed, re-registration triggered."';
+           Desc = 'Helps with DNS resolution problems and outdated entries.' }
+        @{ Key = 'winsock';      Group = 'Network'; Name = 'Reset Winsock'; NeedsReboot = $true;
            Script = 'netsh.exe winsock reset';
-           Desc = 'Setzt den Winsock-Katalog zurueck. Neustart erforderlich!' }
-        @{ Key = 'tcpip';        Group = 'Netzwerk'; Name = 'TCP/IP-Stack zuruecksetzen'; NeedsReboot = $true;
+           Desc = 'Resets the Winsock catalog. Restart required!' }
+        @{ Key = 'tcpip';        Group = 'Network'; Name = 'Reset TCP/IP stack'; NeedsReboot = $true;
            Script = 'netsh.exe int ip reset';
-           Desc = 'Setzt TCP/IP zurueck. Neustart erforderlich! Statische IP-Einstellungen koennen verloren gehen.' }
+           Desc = 'Resets TCP/IP. Restart required! Static IP settings may be lost.' }
 
-        @{ Key = 'wu_reset';     Group = 'Windows Update'; Name = 'Windows Update Komponenten zuruecksetzen'; NeedsReboot = $false;
-           Script = 'Stop-Service wuauserv,bits,cryptsvc -Force; Rename-Item "$env:SystemRoot\SoftwareDistribution" "SoftwareDistribution.bak" -Force -ErrorAction SilentlyContinue; Rename-Item "$env:SystemRoot\System32\catroot2" "catroot2.bak" -Force -ErrorAction SilentlyContinue; Start-Service bits,cryptsvc,wuauserv; "Windows Update Komponenten wurden zurueckgesetzt."';
-           Desc = 'Repariert haengende/defekte Windows-Update-Suchvorgaenge durch Zuruecksetzen der Update-Datenbank.' }
-        @{ Key = 'wu_scan';      Group = 'Windows Update'; Name = 'Nach Windows-Updates suchen'; NeedsReboot = $false;
-           Script = 'UsoClient.exe StartScan; "Suche gestartet - Ergebnisse unter Einstellungen > Windows Update."';
+        @{ Key = 'wu_reset';     Group = 'Windows Update'; Name = 'Reset Windows Update components'; NeedsReboot = $false;
+           Script = 'Stop-Service wuauserv,bits,cryptsvc -Force; Rename-Item "$env:SystemRoot\SoftwareDistribution" "SoftwareDistribution.bak" -Force -ErrorAction SilentlyContinue; Rename-Item "$env:SystemRoot\System32\catroot2" "catroot2.bak" -Force -ErrorAction SilentlyContinue; Start-Service bits,cryptsvc,wuauserv; "Windows Update components have been reset."';
+           Desc = 'Repairs hanging/broken Windows Update scans by resetting the update database.' }
+        @{ Key = 'wu_scan';      Group = 'Windows Update'; Name = 'Search for Windows updates'; NeedsReboot = $false;
+           Script = 'UsoClient.exe StartScan; "Suche gestartet - Results unter Settingen > Windows Update."';
            Desc = 'Stosst eine Suche nach Windows-Updates an.' }
 
-        @{ Key = 'time';         Group = 'Zeit & Domäne'; Name = 'Zeitsynchronisation reparieren'; NeedsReboot = $false;
+        @{ Key = 'time';         Group = 'Time & Domain'; Name = 'Repair time synchronization'; NeedsReboot = $false;
            Script = 'w32tm.exe /config /syncfromflags:domhier /update; Restart-Service W32Time; w32tm.exe /resync /force; w32tm.exe /query /status';
-           Desc = 'Setzt die Zeitsynchronisation auf die Domänenhierarchie und gleicht sofort ab (wichtig fuer Kerberos/RDP).' }
-        @{ Key = 'securechannel'; Group = 'Zeit & Domäne'; Name = 'Secure Channel reparieren (Domäne)'; NeedsReboot = $false;
+           Desc = 'Sets time synchronization to the domain hierarchy and syncs immediately (important for Kerberos/RDP).' }
+        @{ Key = 'securechannel'; Group = 'Time & Domain'; Name = 'Repair secure channel (domain)'; NeedsReboot = $false;
            Script = 'Test-ComputerSecureChannel -Repair -Verbose';
-           Desc = 'Repariert den sicheren Kanal zum Domänencontroller, wenn Domänen-Anmeldungen fehlschlagen.' }
+           Desc = 'Repairs the secure channel to the domain controller when domain logons fail.' }
 
-        @{ Key = 'rdp_nla';      Group = 'Sofortmassnahmen'; Name = 'RDP: NLA erzwingen'; NeedsReboot = $false;
-           Script = 'Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" -Name UserAuthentication -Value 1; Enable-NetFirewallRule -DisplayGroup "Remotedesktop" -ErrorAction SilentlyContinue; "NLA wird jetzt erzwungen."';
-           Desc = 'Erzwingt Network Level Authentication fuer Remotedesktop (Sicherheitsverbesserung).' }
-        @{ Key = 'smb1';         Group = 'Sofortmassnahmen'; Name = 'SMBv1 deaktivieren'; NeedsReboot = $false;
-           Script = 'Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force; "SMBv1 ist deaktiviert."';
-           Desc = 'Deaktiviert das veraltete und unsichere SMBv1-Protokoll.' }
-        @{ Key = 'smbsign';      Group = 'Sofortmassnahmen'; Name = 'SMB-Signierung erzwingen'; NeedsReboot = $false;
-           Script = 'Set-SmbServerConfiguration -RequireSecuritySignature $true -Force; "SMB-Signierung wird erzwungen."';
-           Desc = 'Erzwingt die SMB-Signatur (Schutz vor Man-in-the-Middle/Relay-Angriffen).' }
+        @{ Key = 'rdp_nla';      Group = 'Quick Fixes'; Name = 'RDP: Enforce NLA'; NeedsReboot = $false;
+           Script = 'Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" -Name UserAuthentication -Value 1; Enable-NetFirewallRule -DisplayGroup "Remotedesktop" -ErrorAction SilentlyContinue; "NLA is now enforced."';
+           Desc = 'Enforces Network Level Authentication for Remote Desktop (security improvement).' }
+        @{ Key = 'smb1';         Group = 'Quick Fixes'; Name = 'Disable SMBv1'; NeedsReboot = $false;
+           Script = 'Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force; "SMBv1 is disabled."';
+           Desc = 'Disables the outdated and insecure SMBv1 protocol.' }
+        @{ Key = 'smbsign';      Group = 'Quick Fixes'; Name = 'Enforce SMB signing'; NeedsReboot = $false;
+           Script = 'Set-SmbServerConfiguration -RequireSecuritySignature $true -Force; "SMB signing is enforced."';
+           Desc = 'Enforces the SMB signature (protection against man-in-the-middle/relay attacks).' }
     )
 }
 
@@ -528,7 +529,7 @@ function Show-LuxLensGui {
     # ------------------------------------------------------------------ Form
     $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'LuxLens  -  Windows Diagnose & Reparatur'
+    $form.Text = 'LuxLens  -  Windows Diagnostics & Repair'
     $form.Size = New-Object System.Drawing.Size([Math]::Min(1360, $work.Width - 40), [Math]::Min(900, $work.Height - 60))
     $form.MinimumSize = New-Object System.Drawing.Size(1020, 700)
     $form.StartPosition = 'CenterScreen'
@@ -568,7 +569,8 @@ function Show-LuxLensGui {
     $header.Controls.Add($lblTitle)
 
     $lblSub = New-Object System.Windows.Forms.Label
-    $lblSub.Text = 'Windows-Analyse, Problemdiagnose & Reparaturwerkzeuge'
+    $lblSub.Text = 'Windows analysis, troubleshooting & repair tools'
+    $lblSub.UseMnemonic = $false
     $lblSub.Font = New-Object System.Drawing.Font('Segoe UI', 9)
     $lblSub.ForeColor = [System.Drawing.Color]::FromArgb(148, 163, 184)
     $lblSub.AutoSize = $true
@@ -584,7 +586,7 @@ function Show-LuxLensGui {
     $header.Controls.Add($lblVersion)
 
     $btnAdmin = New-Object System.Windows.Forms.Button
-    $btnAdmin.Text = 'Als Administrator starten'
+    $btnAdmin.Text = 'Restart as Administrator'
     $btnAdmin.Size = New-Object System.Drawing.Size(200, 34)
     $btnAdmin.Location = New-Object System.Drawing.Point(($form.ClientSize.Width - 220), 16)
     $btnAdmin.Anchor = 'Top,Right'
@@ -604,7 +606,7 @@ function Show-LuxLensGui {
             }
             [System.Windows.Forms.Application]::Exit()
         } catch {
-            [System.Windows.Forms.MessageBox]::Show(("Neustart mit Adminrechten fehlgeschlagen: {0}" -f $_.Exception.Message), 'Hinweis', 'OK', 'Warning') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show(("Restart with admin rights failed: {0}" -f $_.Exception.Message), 'Note', 'OK', 'Warning') | Out-Null
         }
     })
     $header.Controls.Add($btnAdmin)
@@ -631,12 +633,12 @@ function Show-LuxLensGui {
     $form.Controls.Add($header)
     $form.Controls.Add($status)
 
-    # ===================================================== TAB 1: Analyse
-    $tabAnalyse = New-Object System.Windows.Forms.TabPage
-    $tabAnalyse.Text = '  Analyse  '
-    $tabAnalyse.BackColor = $script:Theme.BgDark
-    $tabAnalyse.Padding = New-Object System.Windows.Forms.Padding(8)
-    $tabs.TabPages.Add($tabAnalyse)
+    # ===================================================== TAB 1: Analysis
+    $tabAnalysis = New-Object System.Windows.Forms.TabPage
+    $tabAnalysis.Text = '  Analysis  '
+    $tabAnalysis.BackColor = $script:Theme.BgDark
+    $tabAnalysis.Padding = New-Object System.Windows.Forms.Padding(8)
+    $tabs.TabPages.Add($tabAnalysis)
 
     $layoutMain = New-Object System.Windows.Forms.TableLayoutPanel
     $layoutMain.Dock = 'Fill'
@@ -644,7 +646,7 @@ function Show-LuxLensGui {
     $layoutMain.RowCount = 1
     [void]$layoutMain.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Absolute, 348)))
     [void]$layoutMain.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
-    $tabAnalyse.Controls.Add($layoutMain)
+    $tabAnalysis.Controls.Add($layoutMain)
 
     # ---- Linke Leiste
     $leftScroll = New-Object System.Windows.Forms.Panel
@@ -653,11 +655,11 @@ function Show-LuxLensGui {
     $leftScroll.Padding = New-Object System.Windows.Forms.Padding(2)
     $layoutMain.Controls.Add($leftScroll, 0, 0)
 
-    $grpScope = New-GuiGroup 'Prüfbereiche' 314 306 2 2
+    $grpScope = New-GuiGroup 'Check Areas' 314 306 2 2
     $leftScroll.Controls.Add($grpScope)
 
     $chkAll = New-Object System.Windows.Forms.CheckBox
-    $chkAll.Text = 'Alle Bereiche (empfohlen)'
+    $chkAll.Text = 'All Areas (recommended)'
     $chkAll.Checked = $true
     $chkAll.Location = New-Object System.Drawing.Point(14, 22)
     $chkAll.Size = New-Object System.Drawing.Size(288, 22)
@@ -667,20 +669,21 @@ function Show-LuxLensGui {
 
     $scopeDefs = @(
         @{ K = 'System';    T = 'System & Windows Updates' },
-        @{ K = 'EventLog';  T = 'Ereignisprotokolle' },
+        @{ K = 'EventLog';  T = 'Event Logs' },
         @{ K = 'AD';        T = 'Active Directory / DC' },
         @{ K = 'RDP';       T = 'RDP / RDS' },
         @{ K = 'SQL';       T = 'SQL Server' },
         @{ K = 'SAP';       T = 'SAP Business One' },
-        @{ K = 'Network';   T = 'Netzwerk & Firewall' },
-        @{ K = 'Storage';   T = 'Datenträger & Backup' },
-        @{ K = 'Security';  T = 'Sicherheit' },
-        @{ K = 'Tasks';     T = 'Dienste & geplante Tasks' }
+        @{ K = 'Network';   T = 'Network & Firewall' },
+        @{ K = 'Storage';   T = 'Storage & Backup' },
+        @{ K = 'Security';  T = 'Security' },
+        @{ K = 'Tasks';     T = 'Services & Scheduled Tasks' }
     )
     $y = 48
     foreach ($s in $scopeDefs) {
         $chk = New-Object System.Windows.Forms.CheckBox
         $chk.Text = $s.T
+        $chk.UseMnemonic = $false
         $chk.Location = New-Object System.Drawing.Point(22, $y)
         $chk.Size = New-Object System.Drawing.Size(280, 22)
         $chk.Checked = $false
@@ -688,7 +691,7 @@ function Show-LuxLensGui {
         $chk.Name = ('chk' + $s.K)
         $grpScope.Controls.Add($chk)
         $script:GuiState.Controls[$chk.Name] = $chk
-        # Bei Einzelauswahl "Alle Bereiche" abwaehlen (ohne Sperr-Rendering)
+        # Bei Einzelauswahl "Alle Categorye" abwaehlen (ohne Sperr-Rendering)
         $chk.Add_CheckedChanged({
             param($sender, $e)
             if ($sender.Checked -and $script:GuiState.Controls.chkAll.Checked) {
@@ -708,11 +711,11 @@ function Show-LuxLensGui {
         }
     })
 
-    $grpOpt = New-GuiGroup 'Optionen' 314 138 2 312
+    $grpOpt = New-GuiGroup 'Options' 314 138 2 312
     $leftScroll.Controls.Add($grpOpt)
 
     $lblEv = New-Object System.Windows.Forms.Label
-    $lblEv.Text = 'Ereignisprotokolle der letzten Tage:'
+    $lblEv.Text = 'Event logs of the last days:'
     $lblEv.Location = New-Object System.Drawing.Point(14, 26)
     $lblEv.Size = New-Object System.Drawing.Size(216, 20)
     $grpOpt.Controls.Add($lblEv)
@@ -725,7 +728,7 @@ function Show-LuxLensGui {
     $grpOpt.Controls.Add($numEventDays)
 
     $lblLog = New-Object System.Windows.Forms.Label
-    $lblLog.Text = 'SAP-Logs der letzten Tage:'
+    $lblLog.Text = 'SAP logs of the last days:'
     $lblLog.Location = New-Object System.Drawing.Point(14, 52)
     $lblLog.Size = New-Object System.Drawing.Size(216, 20)
     $grpOpt.Controls.Add($lblLog)
@@ -738,24 +741,24 @@ function Show-LuxLensGui {
     $grpOpt.Controls.Add($numLogDays)
 
     $chkQuick = New-Object System.Windows.Forms.CheckBox
-    $chkQuick.Text = 'Schnellmodus (weniger tief)'
+    $chkQuick.Text = 'Quick mode (less thorough)'
     $chkQuick.Location = New-Object System.Drawing.Point(14, 80)
     $chkQuick.Size = New-Object System.Drawing.Size(288, 22)
     $grpOpt.Controls.Add($chkQuick)
 
     $chkZip = New-Object System.Windows.Forms.CheckBox
-    $chkZip.Text = 'ZIP-Archiv erstellen (fuer KI/Support)'
+    $chkZip.Text = 'Create ZIP archive (for AI/support)'
     $chkZip.Location = New-Object System.Drawing.Point(14, 106)
     $chkZip.Size = New-Object System.Drawing.Size(288, 22)
     $chkZip.Checked = $true
     $grpOpt.Controls.Add($chkZip)
 
-    $btnStart = New-GuiButton 'Analyse starten' 314 50 'Primary'
+    $btnStart = New-GuiButton 'Start Analysis' 314 50 'Primary'
     $btnStart.Location = New-Object System.Drawing.Point(2, 458)
     $btnStart.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11.5)
     $leftScroll.Controls.Add($btnStart)
 
-    $btnCancel = New-GuiButton 'Laufende Analyse abbrechen' 314 32 'Danger'
+    $btnCancel = New-GuiButton 'Cancel Running Analysis' 314 32 'Danger'
     $btnCancel.Location = New-Object System.Drawing.Point(2, 512)
     Set-ButtonEnabled $btnCancel $false 'Danger'
     $leftScroll.Controls.Add($btnCancel)
@@ -765,7 +768,7 @@ function Show-LuxLensGui {
     $lblSysInfo = New-Object System.Windows.Forms.Label
     $lblSysInfo.Location = New-Object System.Drawing.Point(12, 22)
     $lblSysInfo.Size = New-Object System.Drawing.Size(292, 128)
-    $lblSysInfo.Text = 'Systeminfo wird ermittelt ...'
+    $lblSysInfo.Text = 'Collecting system info ...'
     $lblSysInfo.Font = New-Object System.Drawing.Font('Consolas', 8.5)
     $lblSysInfo.ForeColor = $script:Theme.TextDim
     $grpInfo.Controls.Add($lblSysInfo)
@@ -781,15 +784,15 @@ function Show-LuxLensGui {
     $layoutRight.Padding = New-Object System.Windows.Forms.Padding(4, 0, 0, 0)
     $layoutMain.Controls.Add($layoutRight, 1, 0)
 
-    $progAnalyse = New-Object System.Windows.Forms.ProgressBar
-    $progAnalyse.Dock = 'Fill'
-    $progAnalyse.Style = 'Continuous'
-    $progAnalyse.Margin = New-Object System.Windows.Forms.Padding(0, 2, 2, 4)
-    Enable-DarkProgressBar $progAnalyse
-    $layoutRight.Controls.Add($progAnalyse, 0, 0)
+    $progAnalysis = New-Object System.Windows.Forms.ProgressBar
+    $progAnalysis.Dock = 'Fill'
+    $progAnalysis.Style = 'Continuous'
+    $progAnalysis.Margin = New-Object System.Windows.Forms.Padding(0, 2, 2, 4)
+    Enable-DarkProgressBar $progAnalysis
+    $layoutRight.Controls.Add($progAnalysis, 0, 0)
 
     $grpLog = New-Object System.Windows.Forms.GroupBox
-    $grpLog.Text = '  Live-Protokoll  '
+    $grpLog.Text = '  Live Log  '
     $grpLog.Dock = 'Fill'
     $grpLog.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
     $grpLog.ForeColor = $script:Theme.TextDim
@@ -807,7 +810,7 @@ function Show-LuxLensGui {
     $grpLog.Controls.Add($txtLog)
 
     $grpRes = New-Object System.Windows.Forms.GroupBox
-    $grpRes.Text = '  Ergebnisse  '
+    $grpRes.Text = '  Results  '
     $grpRes.Dock = 'Fill'
     $grpRes.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
     $grpRes.ForeColor = $script:Theme.TextDim
@@ -828,7 +831,7 @@ function Show-LuxLensGui {
     $layoutRes.Controls.Add($resTop, 0, 0)
 
     $lblFilter = New-Object System.Windows.Forms.Label
-    $lblFilter.Text = 'Anzeige:'
+    $lblFilter.Text = 'Filter:'
     $lblFilter.Location = New-Object System.Drawing.Point(6, 9)
     $lblFilter.Size = New-Object System.Drawing.Size(58, 20)
     $resTop.Controls.Add($lblFilter)
@@ -851,26 +854,26 @@ function Show-LuxLensGui {
         $bg = if ($isSelected) { $script:Theme.AccentDark } else { $script:Theme.BgCard }
         $g.FillRectangle((New-Object System.Drawing.SolidBrush($bg)), $e.Bounds)
         $rect = New-Object System.Drawing.Rectangle(($e.Bounds.X + 5), $e.Bounds.Y, ($e.Bounds.Width - 8), $e.Bounds.Height)
-        [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$sender.Items[$e.Index], $sender.Font, $rect, $script:Theme.Text, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left)
+        [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$sender.Items[$e.Index], $sender.Font, $rect, $script:Theme.Text, [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::Left -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)
     })
-    [void]$cmbFilter.Items.AddRange([object[]]@('Alle Befunde', 'Probleme (CRITICAL/HIGH/MEDIUM)', 'Nur CRITICAL & HIGH', 'Alles ausser OK/SKIPPED', 'Nur OK'))
+    [void]$cmbFilter.Items.AddRange([object[]]@('All Findings', 'Problems (CRITICAL/HIGH/MEDIUM)', 'CRITICAL & HIGH only', 'All except OK/SKIPPED', 'OK only'))
     $cmbFilter.SelectedIndex = 0
     $resTop.Controls.Add($cmbFilter)
 
     $lblResultCount = New-Object System.Windows.Forms.Label
-    $lblResultCount.Text = 'Treffer: 0 von 0'
+    $lblResultCount.Text = 'Matches: 0 of 0'
     $lblResultCount.Location = New-Object System.Drawing.Point(316, 9)
     $lblResultCount.Size = New-Object System.Drawing.Size(160, 20)
     $lblResultCount.ForeColor = $script:Theme.TextMuted
     $resTop.Controls.Add($lblResultCount)
 
-    $btnOpenReport = New-GuiButton 'Bericht oeffnen' 116 28 'Secondary'
+    $btnOpenReport = New-GuiButton 'Open Report' 116 28 'Secondary'
     $btnOpenReport.Location = New-Object System.Drawing.Point(560, 3)
     $btnOpenReport.Anchor = 'Top,Right'
     Set-ButtonEnabled $btnOpenReport $false 'Secondary'
     $resTop.Controls.Add($btnOpenReport)
 
-    $btnOpenFolder = New-GuiButton 'Ordner oeffnen' 116 28 'Secondary'
+    $btnOpenFolder = New-GuiButton 'Open Folder' 116 28 'Secondary'
     $btnOpenFolder.Location = New-Object System.Drawing.Point(684, 3)
     $btnOpenFolder.Anchor = 'Top,Right'
     Set-ButtonEnabled $btnOpenFolder $false 'Secondary'
@@ -902,13 +905,13 @@ function Show-LuxLensGui {
     $layoutRes.Controls.Add($gridFindings, 0, 1)
 
     $colSev = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $colSev.HeaderText = 'Stufe'; $colSev.Width = 86; $colSev.SortMode = 'Automatic'
+    $colSev.HeaderText = 'Severity'; $colSev.Width = 86; $colSev.SortMode = 'Automatic'
     $colCat = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $colCat.HeaderText = 'Bereich'; $colCat.Width = 118; $colCat.SortMode = 'Automatic'
+    $colCat.HeaderText = 'Category'; $colCat.Width = 118; $colCat.SortMode = 'Automatic'
     $colId = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
     $colId.HeaderText = 'ID'; $colId.Width = 136; $colId.SortMode = 'Automatic'
     $colTitle = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
-    $colTitle.HeaderText = 'Titel'; $colTitle.AutoSizeMode = 'Fill'; $colTitle.SortMode = 'Automatic'
+    $colTitle.HeaderText = 'Title'; $colTitle.AutoSizeMode = 'Fill'; $colTitle.SortMode = 'Automatic'
     $gridFindings.Columns.AddRange([System.Windows.Forms.DataGridViewColumn[]]@($colSev, $colCat, $colId, $colTitle))
 
     $txtDetail = New-Object System.Windows.Forms.TextBox
@@ -921,12 +924,12 @@ function Show-LuxLensGui {
     $txtDetail.ForeColor = $script:Theme.Text
     $txtDetail.BorderStyle = 'FixedSingle'
     $txtDetail.Margin = New-Object System.Windows.Forms.Padding(4)
-    $txtDetail.Text = 'Details zum ausgewaehlten Befund erscheinen hier ...'
+    $txtDetail.Text = 'Details of the selected finding appear here ...'
     $layoutRes.Controls.Add($txtDetail, 0, 2)
 
     # ===================================================== TAB 2: Reparatur
     $tabRepair = New-Object System.Windows.Forms.TabPage
-    $tabRepair.Text = '  Reparatur & Wartung  '
+    $tabRepair.Text = '  Repair & Maintenance  '
     $tabRepair.BackColor = $script:Theme.BgDark
     $tabRepair.Padding = New-Object System.Windows.Forms.Padding(8)
     $tabs.TabPages.Add($tabRepair)
@@ -949,7 +952,7 @@ function Show-LuxLensGui {
     $layoutRepair.Controls.Add($pnlActions, 0, 0)
 
     $lblRepairHint = New-Object System.Windows.Forms.Label
-    $lblRepairHint.Text = 'Werkzeuge starten (Administratorrechte erforderlich). Jede Aktion wird vorher bestaetigt, die Ausgabe erscheint rechts.'
+    $lblRepairHint.Text = 'Start tools (administrator rights required). Every action is confirmed first, output appears on the right.'
     $lblRepairHint.Size = New-Object System.Drawing.Size(600, 34)
     $lblRepairHint.ForeColor = $script:Theme.TextMuted
     $pnlActions.Controls.Add($lblRepairHint)
@@ -976,6 +979,7 @@ function Show-LuxLensGui {
 
         $lblName = New-Object System.Windows.Forms.Label
         $lblName.Text = $a.Name
+        $lblName.UseMnemonic = $false
         $lblName.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9.5)
         $lblName.Location = New-Object System.Drawing.Point(12, 10)
         $lblName.Size = New-Object System.Drawing.Size(460, 20)
@@ -984,19 +988,20 @@ function Show-LuxLensGui {
 
         $lblDesc = New-Object System.Windows.Forms.Label
         $lblDesc.Text = $a.Desc
+        $lblDesc.UseMnemonic = $false
         $lblDesc.Location = New-Object System.Drawing.Point(12, 32)
         $lblDesc.Size = New-Object System.Drawing.Size(460, 44)
         $lblDesc.ForeColor = $script:Theme.TextMuted
         $lblDesc.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
         $card.Controls.Add($lblDesc)
 
-        $btn = New-GuiButton 'Ausfuehren' 104 32 'Secondary'
+        $btn = New-GuiButton 'Run' 104 32 'Secondary'
         $btn.Location = New-Object System.Drawing.Point(484, 27)
         $btn.Tag = $a
         $btn.Add_Click({
             param($sender, $e)
             $action = $sender.Tag
-            $msg = ("Moechten Sie folgende Aktion ausfuehren?`n`n{0}`n`n{1}" -f $action.Name, $action.Desc)
+            $msg = ("Do you want to run the following action?`n`n{0}`n`n{1}" -f $action.Name, $action.Desc)
             if ($action.NeedsReboot) { $msg += "`n`nACHTUNG: Ein Neustart ist danach erforderlich." }
             $confirm = [System.Windows.Forms.MessageBox]::Show($msg, $action.Name, 'YesNo', 'Question')
             if ($confirm -ne 'Yes') { return }
@@ -1006,7 +1011,7 @@ function Show-LuxLensGui {
             $g.txtRepairOutput.Clear()
             $g.progRepair.Style = 'Marquee'
             Set-ButtonEnabled $g.btnRepairStop $true 'Danger'
-            $g.statusLabel.Text = ("Fuehre aus: {0}" -f $action.Name)
+            $g.statusLabel.Text = ("Running: {0}" -f $action.Name)
             Add-GuiLog $g.txtRepairOutput ("=== {0} ===" -f $action.Name) 'DeepSkyBlue'
 
             $cmdText = ("& {{`r`n$($action.Script)`r`n}} *>&1 | ForEach-Object {{ `"$_`" }}")
@@ -1020,8 +1025,8 @@ function Show-LuxLensGui {
                 $g.progRepair.Style = 'Continuous'
                 $g.progRepair.Value = 100
                 Set-ButtonEnabled $g.btnRepairStop $false 'Danger'
-                $g.statusLabel.Text = ("Fertig (Exitcode {0})" -f $code)
-                Add-GuiLog $g.txtRepairOutput ("--- Vorgang beendet (Exitcode {0}) ---" -f $code) 'Khaki'
+                $g.statusLabel.Text = ("Done (exit code {0})" -f $code)
+                Add-GuiLog $g.txtRepairOutput ("--- Operation finished (exit code {0}) ---" -f $code) 'Khaki'
             }
         })
         $card.Controls.Add($btn)
@@ -1061,7 +1066,7 @@ function Show-LuxLensGui {
     $pnlRepairBtns.WrapContents = $false
     $layoutRepairRight.Controls.Add($pnlRepairBtns, 0, 2)
 
-    $btnRepairStop = New-GuiButton 'Vorgang abbrechen' 150 30 'Danger'
+    $btnRepairStop = New-GuiButton 'Cancel Operation' 150 30 'Danger'
     Set-ButtonEnabled $btnRepairStop $false 'Danger'
     $btnRepairStop.Add_Click({
         param($sender, $e)
@@ -1070,20 +1075,20 @@ function Show-LuxLensGui {
     })
     $pnlRepairBtns.Controls.Add($btnRepairStop)
 
-    $btnRepairSave = New-GuiButton 'Ausgabe speichern ...' 160 30 'Secondary'
+    $btnRepairSave = New-GuiButton 'Save Output ...' 160 30 'Secondary'
     $btnRepairSave.Add_Click({
         param($sender, $e)
         $dlg = New-Object System.Windows.Forms.SaveFileDialog
-        $dlg.Filter = 'Textdateien (*.txt)|*.txt'
-        $dlg.FileName = ("LuxLens_Reparatur_{0}.txt" -f (Get-Date).ToString('yyyyMMdd_HHmmss'))
+        $dlg.Filter = 'Text files (*.txt)|*.txt'
+        $dlg.FileName = ("LuxLens_Repair_{0}.txt" -f (Get-Date).ToString('yyyyMMdd_HHmmss'))
         if ($dlg.ShowDialog() -eq 'OK') {
             Set-Content -LiteralPath $dlg.FileName -Value $script:GuiState.Controls.txtRepairOutput.Text -Encoding UTF8
-            $script:GuiState.Controls.statusLabel.Text = ("Ausgabe gespeichert: {0}" -f $dlg.FileName)
+            $script:GuiState.Controls.statusLabel.Text = ("Output saved: {0}" -f $dlg.FileName)
         }
     })
     $pnlRepairBtns.Controls.Add($btnRepairSave)
 
-    $btnRepairClear = New-GuiButton 'Ausgabe leeren' 130 30 'Secondary'
+    $btnRepairClear = New-GuiButton 'Clear Output' 130 30 'Secondary'
     $btnRepairClear.Add_Click({ param($sender, $e) $script:GuiState.Controls.txtRepairOutput.Clear() })
     $pnlRepairBtns.Controls.Add($btnRepairClear)
 
@@ -1105,7 +1110,7 @@ function Show-LuxLensGui {
 
     # Linke Seite: aktueller Zustand
     $grpPerfState = New-Object System.Windows.Forms.GroupBox
-    $grpPerfState.Text = '  Aktueller Zustand  '
+    $grpPerfState.Text = '  Current State  '
     $grpPerfState.Dock = 'Fill'
     $grpPerfState.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
     $grpPerfState.ForeColor = $script:Theme.TextDim
@@ -1119,8 +1124,8 @@ function Show-LuxLensGui {
     $perfList.GridLines = $true
     $perfList.BorderStyle = 'FixedSingle'
     $perfList.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-    [void]$perfList.Columns.Add('Einstellung', 215)
-    [void]$perfList.Columns.Add('Aktueller Wert', 255)
+    [void]$perfList.Columns.Add('Setting', 215)
+    [void]$perfList.Columns.Add('Current Value', 255)
     Enable-DarkListView $perfList
     $grpPerfState.Controls.Add($perfList)
 
@@ -1131,16 +1136,16 @@ function Show-LuxLensGui {
     $pnlPerfBottom.WrapContents = $false
     $grpPerfState.Controls.Add($pnlPerfBottom)
 
-    $btnPerfRefresh = New-GuiButton 'Aktualisieren' 130 28 'Secondary'
+    $btnPerfRefresh = New-GuiButton 'Refresh' 130 28 'Secondary'
     $pnlPerfBottom.Controls.Add($btnPerfRefresh)
 
     $lblPerfHint = New-Object System.Windows.Forms.Label
-    $lblPerfHint.Text = 'Einige Aenderungen wirken erst nach Neustart.'
+    $lblPerfHint.Text = 'Some changes only take effect after a restart.'
     $lblPerfHint.Size = New-Object System.Drawing.Size(300, 26)
     $lblPerfHint.ForeColor = $script:Theme.TextMuted
     $pnlPerfBottom.Controls.Add($lblPerfHint)
 
-    # Rechte Seite: Einstellungs-Karten
+    # Rechte Seite: Settings-Karten
     $pnlPerfActions = New-Object System.Windows.Forms.FlowLayoutPanel
     $pnlPerfActions.Dock = 'Fill'
     $pnlPerfActions.AutoScroll = $true
@@ -1151,56 +1156,56 @@ function Show-LuxLensGui {
     $layoutPerf.Controls.Add($pnlPerfActions, 1, 0)
 
     $lblPerfTop = New-Object System.Windows.Forms.Label
-    $lblPerfTop.Text = 'Einstellungen mit einem Klick anwenden - jede Aenderung wird vorher bestaetigt.'
+    $lblPerfTop.Text = 'Apply settings with one click - every change is confirmed first.'
     $lblPerfTop.Size = New-Object System.Drawing.Size(620, 30)
     $lblPerfTop.ForeColor = $script:Theme.TextMuted
     $pnlPerfActions.Controls.Add($lblPerfTop)
 
     $perfCards = @(
-        @{ Title = 'Backup & Wiederherstellen'; Desc = 'Vor jeder Aenderung entsteht automatisch ein Backup. Backups liegen im Ordner "Backups\Performance" neben der App und koennen jederzeit zurueckgespielt werden.'
+        @{ Title = 'Backup & Restore'; Desc = 'A backup is created automatically before every change. Backups are stored in "Backups\Performance" next to the app and can be restored at any time.'
            Actions = @(
-            @{ Key = 'Backup'; Value = ''; Text = 'Backup erstellen' },
-            @{ Key = 'RestoreLast'; Value = ''; Text = 'Wiederherstellen' },
-            @{ Key = 'OpenBackups'; Value = ''; Text = 'Backups oeffnen' }) }
-        @{ Title = 'Energieplan'; Desc = 'Ein Hochleistungsplan verhindert CPU-Drosselung - fuer Server, RDS-Hosts und Datenbanken empfohlen.'
+            @{ Key = 'Backup'; Value = ''; Text = 'Create Backup' },
+            @{ Key = 'RestoreLast'; Value = ''; Text = 'Restore' },
+            @{ Key = 'OpenBackups'; Value = ''; Text = 'Open Backups' }) }
+        @{ Title = 'Power Plan'; Desc = 'A high performance plan prevents CPU throttling - recommended for servers, RDS hosts and databases.'
            Actions = @(
-            @{ Key = 'PowerPlan'; Value = 'Balanced'; Text = 'Ausbalanciert' },
-            @{ Key = 'PowerPlan'; Value = 'High'; Text = 'Hochleistung' },
+            @{ Key = 'PowerPlan'; Value = 'Balanced'; Text = 'Balanced' },
+            @{ Key = 'PowerPlan'; Value = 'High'; Text = 'High Performance' },
             @{ Key = 'PowerPlan'; Value = 'Ultimate'; Text = 'Ultimate' }) }
-        @{ Title = 'Visuelle Effekte'; Desc = 'Optische Effekte (Animationen, Schatten, Vorschaubildern) abschalten spart Rechenzeit und Speicher.'
+        @{ Title = 'Visual Effects'; Desc = 'Disabling visual effects (animations, shadows, thumbnails) saves CPU time and memory.'
            Actions = @(
-            @{ Key = 'VisualFx'; Value = 'Performance'; Text = 'Fuer Leistung' },
-            @{ Key = 'VisualFx'; Value = 'Appearance'; Text = 'Fuer Optik' }) }
-        @{ Title = 'Prozessorplanung'; Desc = 'Bestimmt, ob aktive Anwendungen oder Hintergrunddienste mehr CPU-Zeit erhalten.'
+            @{ Key = 'VisualFx'; Value = 'Performance'; Text = 'For Performance' },
+            @{ Key = 'VisualFx'; Value = 'Appearance'; Text = 'For Appearance' }) }
+        @{ Title = 'Processor Scheduling'; Desc = 'Determines whether foreground applications or background services get more CPU time.'
            Actions = @(
-            @{ Key = 'Priority'; Value = 'Programs'; Text = 'Anwendungen' },
-            @{ Key = 'Priority'; Value = 'Background'; Text = 'Hintergrund' }) }
-        @{ Title = 'Auslagerungsdatei'; Desc = 'Automatische Verwaltung durch Windows ist fuer die meisten Systeme die stabilste Loesung.'
+            @{ Key = 'Priority'; Value = 'Programs'; Text = 'Programs' },
+            @{ Key = 'Priority'; Value = 'Background'; Text = 'Background' }) }
+        @{ Title = 'Virtual Memory (Pagefile)'; Desc = 'Automatic management by Windows is the most stable option for most systems.'
            Actions = @(
-            @{ Key = 'PagefileAuto'; Value = 'On'; Text = 'Automatisch' },
-            @{ Key = 'PagefileAuto'; Value = 'Off'; Text = 'Manuell' }) }
-        @{ Title = 'Ruhezustand (Hibernation)'; Desc = 'Deaktivieren entfernt hiberfil.sys und spart auf Systemlaufwerken oft mehrere GB.'
+            @{ Key = 'PagefileAuto'; Value = 'On'; Text = 'Automatic' },
+            @{ Key = 'PagefileAuto'; Value = 'Off'; Text = 'Manual' }) }
+        @{ Title = 'Hibernation'; Desc = 'Disabling it removes hiberfil.sys and often frees several GB on system drives.'
            Actions = @(
-            @{ Key = 'Hibernation'; Value = 'Off'; Text = 'Deaktivieren' },
-            @{ Key = 'Hibernation'; Value = 'On'; Text = 'Aktivieren' }) }
-        @{ Title = 'Schnellstart (Fast Startup)'; Desc = 'Beim Herunterfahren wird ein Zustand gespeichert - auf Servern meist unerwuenscht (verlaengert Shutdown/Start).'
+            @{ Key = 'Hibernation'; Value = 'Off'; Text = 'Disable' },
+            @{ Key = 'Hibernation'; Value = 'On'; Text = 'Enable' }) }
+        @{ Title = 'Fast Startup'; Desc = 'A state is saved at shutdown - usually unwanted on servers (prolongs shutdown/startup).'
            Actions = @(
-            @{ Key = 'FastStartup'; Value = 'Off'; Text = 'Deaktivieren' },
-            @{ Key = 'FastStartup'; Value = 'On'; Text = 'Aktivieren' }) }
-        @{ Title = 'SysMain (Superfetch)'; Desc = 'Haeufig genutzte Dateien vorausladen. Auf SSD-Servern ohne Nutzen - abschalten spart E/A.'
+            @{ Key = 'FastStartup'; Value = 'Off'; Text = 'Disable' },
+            @{ Key = 'FastStartup'; Value = 'On'; Text = 'Enable' }) }
+        @{ Title = 'SysMain (Superfetch)'; Desc = 'Preloads frequently used files. Useless on SSD servers - disabling saves I/O.'
            Actions = @(
-            @{ Key = 'SysMain'; Value = 'Off'; Text = 'Stoppen' },
-            @{ Key = 'SysMain'; Value = 'On'; Text = 'Starten' }) }
-        @{ Title = 'Windows Suche (Indexer)'; Desc = 'Volltextindexierung. Bei Dateiservern mit vielen Daten oft der groesste Performance-Fresser.'
+            @{ Key = 'SysMain'; Value = 'Off'; Text = 'Stop' },
+            @{ Key = 'SysMain'; Value = 'On'; Text = 'Start' }) }
+        @{ Title = 'Windows Search (Indexer)'; Desc = 'Full-text indexing. On file servers with lots of data often the biggest performance drain.'
            Actions = @(
-            @{ Key = 'WindowsSearch'; Value = 'Off'; Text = 'Stoppen' },
-            @{ Key = 'WindowsSearch'; Value = 'On'; Text = 'Starten' }) }
-        @{ Title = 'TCP Auto-Tuning'; Desc = 'Empfangsfenster-Automatik auf Standard zuruecksetzen (hilft bei drosselnder Netzwerk-Performance).'
+            @{ Key = 'WindowsSearch'; Value = 'Off'; Text = 'Stop' },
+            @{ Key = 'WindowsSearch'; Value = 'On'; Text = 'Start' }) }
+        @{ Title = 'TCP Auto-Tuning'; Desc = 'Reset receive window auto-tuning to default (helps with throttled network performance).'
            Actions = @(
-            @{ Key = 'TcpTuning'; Value = 'Normal'; Text = 'Normal setzen' }) }
-        @{ Title = 'Paket: Empfohlene Einstellungen'; Desc = 'Hochleistungsplan + Leistungsoptik + Anwendungen bevorzugt + Ruhezustand aus - in einem Schritt.'
+            @{ Key = 'TcpTuning'; Value = 'Normal'; Text = 'Set to Normal' }) }
+        @{ Title = 'Package: Recommended Settings'; Desc = 'High performance plan + performance visuals + programs favored + hibernation off - in one step.'
            Actions = @(
-            @{ Key = 'Recommended'; Value = ''; Text = 'Paket uebernehmen' }) }
+            @{ Key = 'Recommended'; Value = ''; Text = 'Apply Package' }) }
     )
 
     foreach ($cardDef in $perfCards) {
@@ -1217,6 +1222,7 @@ function Show-LuxLensGui {
 
         $lblTitle = New-Object System.Windows.Forms.Label
         $lblTitle.Text = $cardDef.Title
+        $lblTitle.UseMnemonic = $false
         $lblTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10)
         $lblTitle.Location = New-Object System.Drawing.Point(12, 10)
         $lblTitle.Size = New-Object System.Drawing.Size(590, 20)
@@ -1225,6 +1231,7 @@ function Show-LuxLensGui {
 
         $lblDesc = New-Object System.Windows.Forms.Label
         $lblDesc.Text = $cardDef.Desc
+        $lblDesc.UseMnemonic = $false
         $lblDesc.Location = New-Object System.Drawing.Point(12, 34)
         $lblDesc.Size = New-Object System.Drawing.Size(590, 30)
         $lblDesc.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
@@ -1258,55 +1265,55 @@ function Show-LuxLensGui {
                     'Backup' {
                         try {
                             $dir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason 'manuell'
-                            [System.Windows.Forms.MessageBox]::Show(("Backup erstellt:`n{0}" -f $dir), 'Performance', 'OK', 'Information') | Out-Null
-                            $g.statusLabel.Text = ("Performance-Backup erstellt: {0}" -f $dir)
+                            [System.Windows.Forms.MessageBox]::Show(("Backup created:`n{0}" -f $dir), 'Performance', 'OK', 'Information') | Out-Null
+                            $g.statusLabel.Text = ("Performance backup created: {0}" -f $dir)
                         } catch {
-                            [System.Windows.Forms.MessageBox]::Show(("Backup fehlgeschlagen: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
+                            [System.Windows.Forms.MessageBox]::Show(("Backup failed: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
                         }
                         return
                     }
                     'RestoreLast' {
                         $latest = Get-ChildItem -Path $script:GuiState.PerfBackupRoot -Directory -Filter 'Backup_*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
                         if (-not $latest) {
-                            [System.Windows.Forms.MessageBox]::Show('Es ist noch kein Performance-Backup vorhanden.', 'Performance', 'OK', 'Information') | Out-Null
+                            [System.Windows.Forms.MessageBox]::Show('No performance backup exists yet.', 'Performance', 'OK', 'Information') | Out-Null
                             return
                         }
-                        $confirm = [System.Windows.Forms.MessageBox]::Show(("Moechten Sie die Einstellungen aus folgendem Backup wiederherstellen?`n`n{0}`n`nerstellt: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Question')
+                        $confirm = [System.Windows.Forms.MessageBox]::Show(("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Question')
                         if ($confirm -ne 'Yes') { return }
                         try {
                             $log = Restore-PerformanceBackup -BackupDir $latest.FullName
-                            [System.Windows.Forms.MessageBox]::Show(("Wiederhergestellt aus:`n{0}`n`n{1}" -f $latest.FullName, $log), 'Performance', 'OK', 'Information') | Out-Null
-                            $g.statusLabel.Text = 'Performance-Einstellungen wiederhergestellt.'
+                            [System.Windows.Forms.MessageBox]::Show(("Restored from:`n{0}`n`n{1}" -f $latest.FullName, $log), 'Performance', 'OK', 'Information') | Out-Null
+                            $g.statusLabel.Text = 'Performance settings restored.'
                         } catch {
-                            [System.Windows.Forms.MessageBox]::Show(("Wiederherstellung fehlgeschlagen: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
-                            $g.statusLabel.Text = 'Wiederherstellung fehlgeschlagen'
+                            [System.Windows.Forms.MessageBox]::Show(("Restore failed: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
+                            $g.statusLabel.Text = 'Restore failed'
                         }
                         Update-PerformanceState
                         return
                     }
                 }
 
-                # --- Normale Einstellungsaenderung: bestaetigen, automatisch sichern, anwenden ---
-                $msg = ("Moechten Sie folgende Einstellung anwenden?`n`n{0}: {1}`n`n{2}`n`nVor der Aenderung wird automatisch ein Backup erstellt." -f $act.Card, $act.Text, $act.Desc)
+                # --- Normale Settingsaenderung: bestaetigen, automatisch sichern, anwenden ---
+                $msg = ("Do you want to apply the following setting?`n`n{0}: {1}`n`n{2}`n`nA backup is created automatically before the change." -f $act.Card, $act.Text, $act.Desc)
                 $confirm = [System.Windows.Forms.MessageBox]::Show($msg, 'Performance', 'YesNo', 'Question')
                 if ($confirm -ne 'Yes') { return }
-                $g.statusLabel.Text = ("Setze: {0} -> {1}" -f $act.Card, $act.Text)
+                $g.statusLabel.Text = ("Setting: {0} -> {1}" -f $act.Card, $act.Text)
 
                 $backupInfo = ''
                 try {
                     $autoDir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason ("automatisch vor: " + $act.Card) -Quiet
-                    $backupInfo = ("`n`nBackup vor der Aenderung: {0}" -f $autoDir)
+                    $backupInfo = ("`n`nBackup before the change: {0}" -f $autoDir)
                 } catch {
-                    $backupInfo = "`n`n(Hinweis: automatisches Backup konnte nicht erstellt werden)"
+                    $backupInfo = "`n`n(Note: automatic backup could not be created)"
                 }
 
                 try {
                     $result = Invoke-PerformanceAction -Key $act.Key -Value $act.Value
                     [System.Windows.Forms.MessageBox]::Show(($result + $backupInfo), 'Performance', 'OK', 'Information') | Out-Null
-                    $g.statusLabel.Text = ("Gesetzt: {0} -> {1}" -f $act.Card, $act.Text)
+                    $g.statusLabel.Text = ("Applied: {0} -> {1}" -f $act.Card, $act.Text)
                 } catch {
                     [System.Windows.Forms.MessageBox]::Show(("Fehler: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
-                    $g.statusLabel.Text = 'Performance-Aenderung fehlgeschlagen'
+                    $g.statusLabel.Text = 'Performance change failed'
                 }
                 Update-PerformanceState
             })
@@ -1319,7 +1326,7 @@ function Show-LuxLensGui {
 
     # ===================================================== TAB 4: Berichte
     $tabFiles = New-Object System.Windows.Forms.TabPage
-    $tabFiles.Text = '  Berichte & Rohdaten  '
+    $tabFiles.Text = '  Reports & Raw Data  '
     $tabFiles.BackColor = $script:Theme.BgDark
     $tabFiles.Padding = New-Object System.Windows.Forms.Padding(8)
     $tabs.TabPages.Add($tabFiles)
@@ -1332,8 +1339,8 @@ function Show-LuxLensGui {
     $listFiles.BorderStyle = 'FixedSingle'
     $listFiles.Font = New-Object System.Drawing.Font('Segoe UI', 9)
     [void]$listFiles.Columns.Add('Datei', 320)
-    [void]$listFiles.Columns.Add('Bereich', 140)
-    [void]$listFiles.Columns.Add('Groesse', 110)
+    [void]$listFiles.Columns.Add('Category', 140)
+    [void]$listFiles.Columns.Add('Size', 110)
     [void]$listFiles.Columns.Add('Pfad', 560)
     Enable-DarkListView $listFiles
     $listFiles.Add_DoubleClick({
@@ -1353,28 +1360,28 @@ function Show-LuxLensGui {
     $pnlFileTop.WrapContents = $false
     $tabFiles.Controls.Add($pnlFileTop)
 
-    $btnOpenReport2 = New-GuiButton 'Bericht oeffnen' 130 32 'Primary'
+    $btnOpenReport2 = New-GuiButton 'Open Report' 130 32 'Primary'
     $btnOpenReport2.Add_Click({
         param($sender, $e)
         if ($script:GuiState.Result -and $script:GuiState.Result.ReportPath) { Invoke-Item -Path $script:GuiState.Result.ReportPath }
     })
     $pnlFileTop.Controls.Add($btnOpenReport2)
 
-    $btnOpenAi = New-GuiButton 'KI-Log oeffnen' 130 32 'Secondary'
+    $btnOpenAi = New-GuiButton 'Open AI Log' 130 32 'Secondary'
     $btnOpenAi.Add_Click({
         param($sender, $e)
         if ($script:GuiState.Result -and $script:GuiState.Result.AiLogPath) { Invoke-Item -Path $script:GuiState.Result.AiLogPath }
     })
     $pnlFileTop.Controls.Add($btnOpenAi)
 
-    $btnOpenFolder2 = New-GuiButton 'Ordner oeffnen' 130 32 'Secondary'
+    $btnOpenFolder2 = New-GuiButton 'Open Folder' 130 32 'Secondary'
     $btnOpenFolder2.Add_Click({
         param($sender, $e)
         if ($script:GuiState.Result -and $script:GuiState.Result.OutDir) { explorer.exe $script:GuiState.Result.OutDir }
     })
     $pnlFileTop.Controls.Add($btnOpenFolder2)
 
-    $btnZip = New-GuiButton 'ZIP erstellen' 130 32 'Secondary'
+    $btnZip = New-GuiButton 'Create ZIP' 130 32 'Secondary'
     $btnZip.Add_Click({
         param($sender, $e)
         $r = $script:GuiState.Result
@@ -1382,25 +1389,25 @@ function Show-LuxLensGui {
         $zipPath = Join-Path (Split-Path $r.OutDir -Parent) ("{0}_Bericht.zip" -f (Split-Path $r.OutDir -Leaf))
         try {
             Compress-Archive -Path (Join-Path $r.OutDir '*') -DestinationPath $zipPath -Force
-            $script:GuiState.Controls.statusLabel.Text = ("ZIP erstellt: {0}" -f $zipPath)
-            [System.Windows.Forms.MessageBox]::Show(("ZIP erstellt:`n{0}" -f $zipPath), 'ZIP', 'OK', 'Information') | Out-Null
+            $script:GuiState.Controls.statusLabel.Text = ("ZIP created: {0}" -f $zipPath)
+            [System.Windows.Forms.MessageBox]::Show(("ZIP created:`n{0}" -f $zipPath), 'ZIP', 'OK', 'Information') | Out-Null
         } catch {
-            [System.Windows.Forms.MessageBox]::Show(("ZIP fehlgeschlagen: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show(("ZIP failed: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
         }
     })
     $pnlFileTop.Controls.Add($btnZip)
 
-    $btnCsv = New-GuiButton 'Ergebnisse als CSV' 150 32 'Secondary'
+    $btnCsv = New-GuiButton 'Export Results as CSV' 150 32 'Secondary'
     $btnCsv.Add_Click({
         param($sender, $e)
         if (@($script:GuiState.AllFindings).Count -eq 0) { return }
         $dlg = New-Object System.Windows.Forms.SaveFileDialog
-        $dlg.Filter = 'CSV-Dateien (*.csv)|*.csv'
-        $dlg.FileName = ("LuxLens_Befunde_{0}.csv" -f (Get-Date).ToString('yyyyMMdd_HHmmss'))
+        $dlg.Filter = 'CSV files (*.csv)|*.csv'
+        $dlg.FileName = ("LuxLens_Findings_{0}.csv" -f (Get-Date).ToString('yyyyMMdd_HHmmss'))
         if ($dlg.ShowDialog() -eq 'OK') {
             $script:GuiState.AllFindings | Select-Object Severity, Category, Id, Title, Detail, Recommendation |
                 Export-Csv -LiteralPath $dlg.FileName -NoTypeInformation -Encoding UTF8 -Delimiter ';'
-            $script:GuiState.Controls.statusLabel.Text = ("CSV gespeichert: {0}" -f $dlg.FileName)
+            $script:GuiState.Controls.statusLabel.Text = ("CSV saved: {0}" -f $dlg.FileName)
         }
     })
     $pnlFileTop.Controls.Add($btnCsv)
@@ -1423,7 +1430,7 @@ function Show-LuxLensGui {
     $c.gridFindings = $gridFindings
     $c.txtDetail = $txtDetail
     $c.txtLog = $txtLog
-    $c.progAnalyse = $progAnalyse
+    $c.progAnalysis = $progAnalysis
     $c.btnOpenReport = $btnOpenReport
     $c.btnOpenFolder = $btnOpenFolder
     $c.progRepair = $progRepair
@@ -1454,11 +1461,11 @@ function Show-LuxLensGui {
             $f = $g.gridFindings.SelectedRows[0].Tag
             if ($f) {
                 $txt = ''
-                if ($f.Detail) { $txt += "Details:    " + $f.Detail + "`r`n`r`n" }
-                if ($f.Evidence) { $txt += "Beweis:     " + $f.Evidence + "`r`n`r`n" }
-                if ($f.Recommendation) { $txt += "Empfehlung: " + $f.Recommendation }
+                if ($f.Detail) { $txt += "Details:   " + $f.Detail + "`r`n`r`n" }
+                if ($f.Evidence) { $txt += "Evidence:  " + $f.Evidence + "`r`n`r`n" }
+                if ($f.Recommendation) { $txt += "Recommendation: " + $f.Recommendation }
                 if ($f.FixCommands -and $f.FixCommands.Count -gt 0) {
-                    $txt += "`r`n`r`nFix-Befehle:`r`n"
+                    $txt += "`r`n`r`nFix commands:`r`n"
                     foreach ($fx in $f.FixCommands) { $txt += "  > " + $fx + "`r`n" }
                 }
                 $g.txtDetail.Text = $txt
@@ -1481,7 +1488,7 @@ function Show-LuxLensGui {
             }
         }
         if ($scopes.Count -eq 0) {
-            [System.Windows.Forms.MessageBox]::Show('Bitte mindestens einen Pruefbereich auswaehlen.', 'Hinweis', 'OK', 'Information') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show('Please select at least one check area.', 'Note', 'OK', 'Information') | Out-Null
             return
         }
 
@@ -1496,12 +1503,12 @@ function Show-LuxLensGui {
         $g.gridFindings.Rows.Clear()
         $g.txtLog.Clear()
         $g.txtDetail.Clear()
-        $g.progAnalyse.Style = 'Marquee'
+        $g.progAnalysis.Style = 'Marquee'
         Set-ButtonEnabled $g.btnStart $false 'Primary'
         Set-ButtonEnabled $g.btnCancel $true 'Danger'
         Set-ButtonEnabled $g.btnOpenReport $false 'Secondary'
         Set-ButtonEnabled $g.btnOpenFolder $false 'Secondary'
-        $g.statusLabel.Text = 'Analyse laeuft ...'
+        $g.statusLabel.Text = 'Analysis running ...'
 
         # Befehl anfuehrungsfehler-sicher aufbauen (kodierter Befehl)
         $cmd = New-Object System.Text.StringBuilder
@@ -1535,7 +1542,7 @@ function Show-LuxLensGui {
                     $f = $line | ConvertFrom-Json
                     [void]$script:GuiState.AllFindings.Add($f)
                     Add-FindingRow $g.gridFindings $f
-                    $g.lblResultCount.Text = ("Treffer: {0} von {1}" -f $g.gridFindings.Rows.Count, @($script:GuiState.AllFindings).Count)
+                    $g.lblResultCount.Text = ("Matches: {0} of {1}" -f $g.gridFindings.Rows.Count, @($script:GuiState.AllFindings).Count)
                 } catch { }
             }
         })
@@ -1559,8 +1566,8 @@ function Show-LuxLensGui {
                     } catch { }
                 }
             }
-            $g.progAnalyse.Style = 'Continuous'
-            $g.progAnalyse.Value = 100
+            $g.progAnalysis.Style = 'Continuous'
+            $g.progAnalysis.Value = 100
             Set-ButtonEnabled $g.btnStart $true 'Primary'
             Set-ButtonEnabled $g.btnCancel $false 'Danger'
 
@@ -1574,8 +1581,8 @@ function Show-LuxLensGui {
                 Set-ButtonEnabled $g.btnOpenFolder $true 'Secondary'
                 $counts = @()
                 foreach ($p in $result.Counts.PSObject.Properties) { $counts += ("{0}: {1}" -f $p.Name, $p.Value) }
-                $g.statusLabel.Text = ("Analyse fertig in {0} s - {1}" -f $result.DurationSec, ($counts -join ' | '))
-                Add-GuiLog $g.txtLog ("=== Analyse abgeschlossen (Exitcode {0}) ===" -f $code) 'LightGreen'
+                $g.statusLabel.Text = ("Analysis finished in {0} s - {1}" -f $result.DurationSec, ($counts -join ' | '))
+                Add-GuiLog $g.txtLog ("=== Analysis completed (exit code {0}) ===" -f $code) 'LightGreen'
 
                 $g.listFiles.Items.Clear()
                 foreach ($fi in @($result.RawFiles)) {
@@ -1597,11 +1604,11 @@ function Show-LuxLensGui {
                         [void]$g.listFiles.Items.Add($item)
                     }
                 }
-                $summary = "Analyse abgeschlossen.`r`n`r`nSchweregrade: " + ($counts -join ', ') + "`r`n`r`nBericht: " + $result.ReportPath
+                $summary = "Analysis completed.`r`n`r`nSeverities: " + ($counts -join ', ') + "`r`n`r`nReport: " + $result.ReportPath
                 [System.Windows.Forms.MessageBox]::Show($summary, 'LuxLens', 'OK', 'Information') | Out-Null
             } else {
-                $g.statusLabel.Text = 'Analyse beendet (kein Ergebnisprotokoll gefunden)'
-                Add-GuiLog $g.txtLog ("=== Analyse beendet mit Exitcode {0} ===" -f $code) 'Orange'
+                $g.statusLabel.Text = 'Analysis finished (no result file found)'
+                Add-GuiLog $g.txtLog ("=== Analysis finished with exit code {0} ===" -f $code) 'Orange'
             }
         }
 
@@ -1609,7 +1616,7 @@ function Show-LuxLensGui {
 
         if ($script:GuiState.SelfMode -eq 'Exe') {
             # EXE direkt starten: Parameter werden von der EXE gebunden,
-            # und der Prozess endet erst nach Abschluss der Analyse.
+            # und der Prozess endet erst nach Abschluss der Analysis.
             $argList = @(
                 '-Cli', '-NoOpen',
                 ('-ScopeCsv "{0}"' -f ($scopes -join '|')),
@@ -1630,14 +1637,14 @@ function Show-LuxLensGui {
     $btnCancel.Add_Click({
         param($sender, $e)
         if ($sender.Tag -eq 'off') { return }
-        $confirm = [System.Windows.Forms.MessageBox]::Show('Analyse wirklich abbrechen?', 'Abbrechen', 'YesNo', 'Warning')
+        $confirm = [System.Windows.Forms.MessageBox]::Show('Really cancel the analysis?', 'Abbrechen', 'YesNo', 'Warning')
         if ($confirm -eq 'Yes') {
             Stop-GuiProcess
             $g = $script:GuiState.Controls
-            $g.progAnalyse.Style = 'Continuous'
+            $g.progAnalysis.Style = 'Continuous'
             Set-ButtonEnabled $g.btnStart $true 'Primary'
             Set-ButtonEnabled $g.btnCancel $false 'Danger'
-            $g.statusLabel.Text = 'Analyse abgebrochen'
+            $g.statusLabel.Text = 'Analysis cancelled'
         }
     })
 
@@ -1652,17 +1659,17 @@ function Show-LuxLensGui {
 
     $form.Add_Shown({
         $g = $script:GuiState.Controls
-        $g.statusLabel.Text = 'Systeminfo wird ermittelt ...'
+        $g.statusLabel.Text = 'Collecting system info ...'
         [System.Windows.Forms.Application]::DoEvents()
         try {
             $ctx = Get-SystemContext
-            $admin = if (Test-IsAdmin) { 'ja' } else { 'nein' }
-            $g.lblSysInfo.Text = ("Rechner : {0}`r`nSystem  : {1}`r`nRolle   : {2}`r`nDomäne  : {3}`r`nCPU/RAM : {4} Kerne / {5} GB`r`nAdmin   : {6}" -f `
+            $admin = if (Test-IsAdmin) { 'yes' } else { 'no' }
+            $g.lblSysInfo.Text = ("Host    : {0}`r`nSystem  : {1}`r`nRole    : {2}`r`nDomain  : {3}`r`nCPU/RAM : {4} cores / {5} GB`r`nAdmin   : {6}" -f `
                 $ctx.Hostname, $ctx.OS, $ctx.DomainRoleName, $ctx.Domain, $ctx.CPUCores, $ctx.TotalRAM_GB, $admin)
             if (Test-IsAdmin) { $g.btnAdmin.Visible = $false }
-            $g.statusLabel.Text = 'Bereit - Analyse starten oder Reparaturwerkzeug waehlen.'
+            $g.statusLabel.Text = 'Ready - start an analysis or choose a repair tool.'
         } catch {
-            $g.lblSysInfo.Text = 'Systeminfo nicht verfuegbar.'
+            $g.lblSysInfo.Text = 'System info not available.'
             $g.statusLabel.Text = 'Bereit'
         }
     })
@@ -1670,7 +1677,7 @@ function Show-LuxLensGui {
     $form.Add_FormClosing({
         param($sender, $e)
         if ($script:GuiState.Async) {
-            $confirm = [System.Windows.Forms.MessageBox]::Show('Es laeuft noch ein Vorgang. Wirklich beenden?', 'Beenden', 'YesNo', 'Warning')
+            $confirm = [System.Windows.Forms.MessageBox]::Show('An operation is still running. Really quit?', 'Quit', 'YesNo', 'Warning')
             if ($confirm -ne 'Yes') {
                 $e.Cancel = $true
                 return

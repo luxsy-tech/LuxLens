@@ -16,15 +16,15 @@ function Test-NetworkConfig {
 
             if ($a.Status -ne 'Up' -and $adapters.Count -gt 1) {
                 Add-Finding -Category 'Network' -Id ("NET-NIC-{0}" -f ($a.Name -replace '\W','_')) -Severity 'MEDIUM' `
-                    -Title ("Netzwerkadapter nicht verbunden: {0}" -f $a.Name) `
+                    -Title ("Networkadapter nicht verbunden: {0}" -f $a.Name) `
                     -Detail ("Status: {0} | LinkSpeed: {1}" -f $a.Status, $a.LinkSpeed) `
-                    -Recommendation 'Kabel/Switch-Port/VLAN pruefen, wenn der Adapter benoetigt wird.' | Out-Null
+                    -Recommendation 'Check cable/switch port/VLAN if the adapter is needed.' | Out-Null
             }
         }
         Save-Raw -Name 'Network_Adapters' -Content ($lines -join "`r`n") -SubDir 'Commands' | Out-Null
 
         Add-Finding -Category 'Network' -Id 'NET-CFG-001' -Severity 'INFO' `
-            -Title ("Netzwerkadapter: {0} (aktiv: {1})" -f $adapters.Count, @($adapters | Where-Object { $_.Status -eq 'Up' }).Count) `
+            -Title ("Networkadapter: {0} (aktiv: {1})" -f $adapters.Count, @($adapters | Where-Object { $_.Status -eq 'Up' }).Count) `
             -Evidence (Trunc ($lines -join ' | ') 800) | Out-Null
 
         # Mehrere Default-Gateways?
@@ -35,7 +35,7 @@ function Test-NetworkConfig {
                 -Recommendation 'Nur EIN Default-Gateway pro System (weitere Routen statisch eintragen) - sonst Routingprobleme.' | Out-Null
         }
     } catch {
-        Add-Finding -Category 'Network' -Id 'NET-CFG-000' -Severity 'SKIPPED' -Title 'Netzwerkkonfiguration nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Network' -Id 'NET-CFG-000' -Severity 'SKIPPED' -Title 'Network configuration cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 
     # DNS-Server
@@ -47,8 +47,8 @@ function Test-NetworkConfig {
         $dnsServers = @($dnsServers | Select-Object -Unique)
         if ($dnsServers.Count -eq 0) {
             Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'HIGH' `
-                -Title 'Keine DNS-Server konfiguriert' `
-                -Recommendation 'DNS-Server eintragen (in Domänen: interner DC/DNS, KEIN externer DNS direkt am Client).' | Out-Null
+                -Title 'No DNS servers configured' `
+                -Recommendation 'Enter DNS servers (in domains: internal DC/DNS, NO external DNS directly on the client).' | Out-Null
         } elseif ($script:Ctx.PartOfDomain) {
             $nonDomainDns = @($dnsServers | Where-Object { $_ -notmatch '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' })
             $info = "DNS-Server: " + ($dnsServers -join ', ')
@@ -56,7 +56,7 @@ function Test-NetworkConfig {
                 Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'MEDIUM' `
                     -Title 'DNS-Mix aus internen und externen DNS-Servern' `
                     -Detail $info `
-                    -Recommendation 'In Domänen NUR interne DNS-Server eintragen (Forwarder im DNS-Server konfigurieren). Externe DNS-Eintraege verursachen Anmelde-/GPO-Probleme.' | Out-Null
+                    -Recommendation 'In domains enter ONLY internal DNS servers (configure forwarders on the DNS server). External DNS entries cause logon/GPO problems.' | Out-Null
             } else {
                 Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'OK' `
                     -Title ("DNS-Konfiguration: {0}" -f ($dnsServers -join ', ')) | Out-Null
@@ -71,8 +71,8 @@ function Test-NetworkConfig {
         try { $r1 = Resolve-DnsName -Name $env:COMPUTERNAME -ErrorAction Stop } catch { }
         if (-not $r1) {
             Add-Finding -Category 'Network' -Id 'NET-DNS-002' -Severity 'MEDIUM' `
-                -Title 'Eigener Hostname ist per DNS nicht aufloesbar' `
-                -Recommendation 'DNS-Registrierung pruefen (ipconfig /registerdns), Forward-/Reverse-Lookup-Zonen pruefen.' `
+                -Title 'Own host name cannot be resolved via DNS' `
+                -Recommendation 'Check DNS registration (ipconfig /registerdns), check forward/reverse lookup zones.' `
                 -FixCommands @('ipconfig.exe /registerdns', "Resolve-DnsName -Name $env:COMPUTERNAME") | Out-Null
         }
     } catch { }
@@ -107,9 +107,9 @@ function Test-Firewall {
         Save-Raw -Name 'Firewall_AllowRules' -Content (($rules | ForEach-Object { "{0} | {1} | {2}" -f $_.DisplayName, $_.Profile, $_.Group }) -join "`r`n") -SubDir 'Commands' -TruncateChars 120000 | Out-Null
         Add-Finding -Category 'Network' -Id 'NET-FW-RULES' -Severity 'INFO' `
             -Title ("Aktivierte eingehende Erlaubnis-Regeln: {0}" -f $rules.Count) `
-            -Recommendation 'Regelliste in Rohdaten pruefen - unnötige Freigaben entfernen.' | Out-Null
+            -Recommendation 'Check the rule list in raw data - remove unneeded allowances.' | Out-Null
     } catch {
-        Add-Finding -Category 'Network' -Id 'NET-FW-000' -Severity 'SKIPPED' -Title 'Firewall-Konfiguration nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Network' -Id 'NET-FW-000' -Severity 'SKIPPED' -Title 'Firewall configuration cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 }
 
@@ -119,7 +119,7 @@ function Test-SmbSettings {
         if ($cfg.EnableSMB1Protocol) {
             Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'CRITICAL' `
                 -Title 'SMBv1 ist AKTIVIERT (veraltet und unsicher!)' `
-                -Recommendation 'SMBv1 deaktivieren (WannaCry/EternalBlue). Voraussetzung: keine alten Geraete/Clients.' `
+                -Recommendation 'Disable SMBv1 (WannaCry/EternalBlue). Voraussetzung: keine alten Geraete/Clients.' `
                 -FixCommands @('Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force', 'Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart') | Out-Null
         } else {
             Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'OK' -Title 'SMBv1 ist deaktiviert' | Out-Null
@@ -127,14 +127,14 @@ function Test-SmbSettings {
 
         if (-not $cfg.RequireSecuritySignature) {
             Add-Finding -Category 'Network' -Id 'NET-SMBSIGN' -Severity 'MEDIUM' `
-                -Title 'SMB-Signierung wird nicht erzwungen' `
+                -Title 'SMB signing is not enforced' `
                 -Recommendation 'RequireSecuritySignature aktivieren (Schutz vor SMB-Relay/Man-in-the-Middle).' `
                 -FixCommands @('Set-SmbServerConfiguration -RequireSecuritySignature $true -Force') | Out-Null
         } else {
             Add-Finding -Category 'Network' -Id 'NET-SMBSIGN' -Severity 'OK' -Title 'SMB-Signierung wird erzwungen' | Out-Null
         }
     } catch {
-        Add-Finding -Category 'Network' -Id 'NET-SMB-000' -Severity 'SKIPPED' -Title 'SMB-Konfiguration nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'Network' -Id 'NET-SMB-000' -Severity 'SKIPPED' -Title 'SMB configuration cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 
     # SMBv1 Client-Seite
@@ -145,7 +145,7 @@ function Test-SmbSettings {
         if ($start -lt 4) {
             Add-Finding -Category 'Network' -Id 'NET-SMB1C' -Severity 'HIGH' `
                 -Title 'SMBv1-Client-Treiber (mrxsmb10) ist aktiv' `
-                -Recommendation 'SMBv1-Client deaktivieren (Start=4), falls keine Altgeraete vorhanden sind.' | Out-Null
+                -Recommendation 'Disable the SMBv1 client (Start=4) if there are no legacy devices.' | Out-Null
         }
     }
 }
@@ -174,7 +174,7 @@ function Test-ListeningPorts {
     }
     Add-Finding -Category 'Network' -Id 'NET-PORT-001' -Severity 'INFO' `
         -Title ("Lauschende Ports gesamt: {0} | Wichtige: {1}" -f $listeners.Count, ($found -join ', ')) `
-        -Recommendation 'Vollstaendige Portliste in Rohdaten (Listening_Ports.txt) auf unnoetige Dienste pruefen.' | Out-Null
+        -Recommendation 'Check the complete port list in raw data (Listening_Ports.txt) for unneeded services.' | Out-Null
 
     # Ungewoehnliche Ports (sehr breit offene Listener)
     $open = @($listeners | Where-Object { $_.LocalAddress -eq '0.0.0.0' -or $_.LocalAddress -eq '::' })
@@ -228,18 +228,18 @@ function Test-Connectivity {
     foreach ($target in @('1.1.1.1', '8.8.8.8')) {
         $r = Invoke-Native -FilePath 'ping.exe' -Arguments @('-n','2','-w','2000', $target) -TimeoutSec 15
         $ok = ($r.Output -match 'TTL=')
-        $results += ("{0}: {1}" -f $target, $(if ($ok) { 'erreichbar' } else { 'NICHT erreichbar' }))
+        $results += ("{0}: {1}" -f $target, $(if ($ok) { 'reachable' } else { 'NOT reachable' }))
     }
     Save-Raw -Name 'Connectivity_Ping' -Content ($results -join "`r`n") -SubDir 'Commands' | Out-Null
 
     $dnsExt = $null
     try { $dnsExt = Resolve-DnsName -Name 'www.microsoft.com' -QuickTimeout -ErrorAction Stop } catch { }
 
-    if ($results -match 'NICHT erreichbar' -and -not $dnsExt) {
+    if ($results -match 'NOT reachable' -and -not $dnsExt) {
         Add-Finding -Category 'Network' -Id 'NET-CON-001' -Severity 'MEDIUM' `
-            -Title 'Keine externe Erreichbarkeit (Ping/DNS nach aussen schlaegt fehl)' `
+            -Title 'No external reachability (ping/DNS to the outside fails)' `
             -Evidence ($results -join ' | ') `
-            -Recommendation 'Fuer Internet-Updates/Lizenzen noetig: Gateway, DNS-Forwarder, Firewall/Proxy pruefen. Auf air-gapped Systemen ignorieren.' | Out-Null
+            -Recommendation 'Required for internet updates/licenses: check gateway, DNS forwarder, firewall/proxy. Ignore on air-gapped systems.' | Out-Null
     } else {
         Add-Finding -Category 'Network' -Id 'NET-CON-001' -Severity 'OK' `
             -Title 'Externe Erreichbarkeit OK' `
@@ -248,7 +248,7 @@ function Test-Connectivity {
 }
 
 function Invoke-NetworkChecks {
-    Invoke-Check -Category 'Network' -Name 'Netzwerkkonfiguration & DNS' -Script { Test-NetworkConfig }
+    Invoke-Check -Category 'Network' -Name 'Networkkonfiguration & DNS' -Script { Test-NetworkConfig }
     Invoke-Check -Category 'Network' -Name 'Windows-Firewall' -Script { Test-Firewall }
     Invoke-Check -Category 'Network' -Name 'SMB-Einstellungen' -Script { Test-SmbSettings }
     Invoke-Check -Category 'Network' -Name 'Lauschende Ports' -Script { Test-ListeningPorts }

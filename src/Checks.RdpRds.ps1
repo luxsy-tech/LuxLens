@@ -30,7 +30,7 @@ function Test-RdpBasics {
     $nla = Get-RegValue $rdpKey 'UserAuthentication' 0
     if ($nla -ne 1) {
         Add-Finding -Category 'RDP' -Id 'RDP-003' -Severity 'HIGH' `
-            -Title 'Network Level Authentication (NLA) ist NICHT erzwungen' `
+            -Title 'Network Level Authentication (NLA) is NOT enforced' `
             -Detail ("UserAuthentication = {0}" -f $nla) `
             -Recommendation 'NLA aktivieren - schuetzt vor RDP-Schwachstellen (BlueKeep etc.) und reduziert Last.' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name UserAuthentication -Value 1") | Out-Null
@@ -69,9 +69,9 @@ function Test-RdpBasics {
     $maxIdle = Get-RegValue $rdpKey 'MaxIdleTime' 0
     if ($maxDisc -eq 0) {
         Add-Finding -Category 'RDP' -Id 'RDP-006' -Severity 'LOW' `
-            -Title 'Trennungszeitlimit fuer RDP-Sitzungen nicht gesetzt' `
+            -Title 'Disconnect time limit for RDP sessions not set' `
             -Detail ("MaxDisconnectionTime = 0 (unbegrenzt), MaxIdleTime = {0}" -f $maxIdle) `
-            -Recommendation 'Getrennte Sitzungen zeitlich begrenzen (z.B. 8 h = 28800000 ms), damit Ressourcen freigegeben werden.' `
+            -Recommendation 'Limit disconnected sessions in time (e.g. 8 h = 28800000 ms) so resources are released.' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name MaxDisconnectionTime -Value 28800000") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-006' -Severity 'OK' `
@@ -82,8 +82,8 @@ function Test-RdpBasics {
     $ka = Get-RegValue $rdpKey 'KeepAliveEnable' 0
     if ($ka -ne 1) {
         Add-Finding -Category 'RDP' -Id 'RDP-007' -Severity 'LOW' `
-            -Title 'RDP Keep-Alive ist nicht aktiviert' `
-            -Recommendation 'KeepAliveEnable=1 verhindert, dass inaktive Sitzungen unbeabsichtigt getrennt werden.' `
+            -Title 'RDP keep-alive is not enabled' `
+            -Recommendation 'KeepAliveEnable=1 prevents inactive sessions from being disconnected unintentionally.' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name KeepAliveEnable -Value 1") | Out-Null
     }
 }
@@ -94,8 +94,8 @@ function Test-RdpCertificate {
         $hash = $ts.SSLCertificateSHA1Hash
         if (-not $hash -or $hash -eq '0000000000000000000000000000000000000000') {
             Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'MEDIUM' `
-                -Title 'RDP-Listener hat kein eigenes Zertifikat (Selbstsigniert/Standard)' `
-                -Recommendation 'Eigenes Zertifikat (Domänen-PKI oder aehnliches) fuer den RDP-Listener hinterlegen.' | Out-Null
+                -Title 'RDP listener has no custom certificate (self-signed/default)' `
+                -Recommendation 'Assign a custom certificate (domain PKI or similar) to the RDP listener.' | Out-Null
             return
         }
         $cert = Get-ChildItem Cert:\LocalMachine\My, Cert:\LocalMachine\'Remote Desktop' -ErrorAction SilentlyContinue |
@@ -109,7 +109,7 @@ function Test-RdpCertificate {
                     -Recommendation 'Zertifikat erneuern und dem RDP-Listener zuweisen.' | Out-Null
             } elseif ($days -lt 30) {
                 Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'MEDIUM' `
-                    -Title ("RDP-Zertifikat laeuft in {0} Tagen ab" -f $days) `
+                    -Title ("RDP certificate expires in {0} days" -f $days) `
                     -Evidence ("Subject: {0} | Gueltig bis: {1}" -f $cert.Subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
                     -Recommendation 'Zertifikat rechtzeitig erneuern.' | Out-Null
             } else {
@@ -119,13 +119,13 @@ function Test-RdpCertificate {
             }
         } else {
             Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'LOW' `
-                -Title 'RDP-Zertifikat im Zertifikatspeicher nicht gefunden' `
+                -Title 'RDP certificate not found in the certificate store' `
                 -Evidence ("Thumbprint: {0}" -f $hash) `
-                -Recommendation 'Zertifikat pruefen (evtl. entfernt/geloescht) und neu zuweisen.' | Out-Null
+                -Recommendation 'Check the certificate (possibly removed/deleted) and reassign it.' | Out-Null
         }
     } catch {
         Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'SKIPPED' `
-            -Title 'RDP-Listener-Zertifikat nicht abfragbar' -Detail $_.Exception.Message | Out-Null
+            -Title 'RDP listener certificate cannot be queried' -Detail $_.Exception.Message | Out-Null
     }
 }
 
@@ -133,7 +133,7 @@ function Test-RdpFirewall {
     $rules = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match 'Remote Desktop|Remotedesktop|RDP' -and $_.Direction -eq 'Inbound' })
     if ($rules.Count -eq 0) {
         Add-Finding -Category 'RDP' -Id 'RDP-FW-001' -Severity 'INFO' `
-            -Title 'Keine RDP-Firewallregeln gefunden (RDP evtl. deaktiviert oder Regeln umbenannt)' | Out-Null
+            -Title 'No RDP firewall rules found (RDP possibly disabled or rules renamed)' | Out-Null
         return
     }
     $enabled = @($rules | Where-Object { $_.Enabled -eq 'True' })
@@ -148,7 +148,7 @@ function Test-RdpFirewall {
             -Evidence (Trunc $detail 500) | Out-Null
     }
 
-    # RDP-Port erreichbar?
+    # RDP-Port reachable?
     $port = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' 'PortNumber' 3389
     $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     if ($listener) {
@@ -157,7 +157,7 @@ function Test-RdpFirewall {
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-FW-002' -Severity 'HIGH' `
             -Title ("Kein RDP-Listener auf Port {0}" -f $port) `
-            -Recommendation 'TermService-Dienst und RDP-Tcp-Listener pruefen (qwinsta, Ereignisprotokoll TerminalServices).' | Out-Null
+            -Recommendation 'Check the TermService service and RDP-Tcp listener (qwinsta, TerminalServices event log).' | Out-Null
     }
 }
 
@@ -166,7 +166,7 @@ function Test-RdpSessions {
     Save-Raw -Name 'RDP_Sessions_qwinsta' -Content $r.Output -SubDir 'Commands' | Out-Null
 
     if ($r.ExitCode -ne 0 -and -not $r.Output) {
-        Add-Finding -Category 'RDP' -Id 'RDP-SESS-000' -Severity 'SKIPPED' -Title 'Sitzungen konnten nicht abgefragt werden (qwinsta)' | Out-Null
+        Add-Finding -Category 'RDP' -Id 'RDP-SESS-000' -Severity 'SKIPPED' -Title 'Sessions could not be queried (qwinsta)' | Out-Null
         return
     }
     $lines = @($r.Output -split "`r?`n" | Where-Object { $_ -match '\S' })
@@ -200,7 +200,7 @@ function Test-RdsRoles {
     }
     if ($rdsRoles.Count -eq 0) {
         Add-Finding -Category 'RDS' -Id 'RDS-ROLE-000' -Severity 'SKIPPED' `
-            -Title 'Keine RDS-Rollen installiert (nur einfacher RDP-Zugriff)' | Out-Null
+            -Title 'No RDS roles installed (plain RDP access only)' | Out-Null
         return
     }
 
@@ -214,11 +214,11 @@ function Test-RdsRoles {
     if ($licRole) {
         Add-Finding -Category 'RDS' -Id 'RDS-LIC-001' -Severity 'INFO' `
             -Title 'RDS-Lizenzserver installiert' `
-            -Recommendation 'Verfuegbare Lizenzen (CALs) und Ausstellungsmodus (Pro Benutzer/Pro Geraet) pruefen.' | Out-Null
+            -Recommendation 'Check available licenses (CALs) and the issuance mode (per user/per device).' | Out-Null
     } elseif ($rdsRoles | Where-Object { $_.Name -eq 'RDS-RD-Server' }) {
         Add-Finding -Category 'RDS' -Id 'RDS-LIC-001' -Severity 'MEDIUM' `
             -Title 'RDS-Sitzungshost OHNE Lizenzserver konfiguriert' `
-            -Recommendation 'RDS-Lizenzserver installieren/zuweisen. Ohne Lizenzen laeuft die Grace-Periode (120 Tage) ab, danach keine Anmeldung mehr.' | Out-Null
+            -Recommendation 'Install/assign an RDS license server. Without licenses the grace period (120 days) expires, after that no more logons.' | Out-Null
     }
 
     # Grace-Period
@@ -228,8 +228,8 @@ function Test-RdsRoles {
         $daysLeft = [math]::Round($mins / 1440, 1)
         if ($daysLeft -lt 14) {
             Add-Finding -Category 'RDS' -Id 'RDS-LIC-002' -Severity 'HIGH' `
-                -Title ("RDS-Grace-Period laeuft in {0} Tagen ab" -f $daysLeft) `
-                -Recommendation 'RDS-CALs zuweisen/lizenzieren, sonst koennen sich Benutzer nicht mehr anmelden.' | Out-Null
+                -Title ("RDS grace period expires in {0} days" -f $daysLeft) `
+                -Recommendation 'Assign/license RDS CALs, otherwise users can no longer log on.' | Out-Null
         } else {
             Add-Finding -Category 'RDS' -Id 'RDS-LIC-002' -Severity 'INFO' `
                 -Title ("RDS-Grace-Period: noch {0} Tage" -f $daysLeft) | Out-Null
@@ -240,7 +240,7 @@ function Test-RdsRoles {
     if ($rdsRoles | Where-Object { $_.Name -eq 'RDS-Gateway' }) {
         Add-Finding -Category 'RDS' -Id 'RDS-GW-001' -Severity 'INFO' `
             -Title 'RD Gateway installiert' `
-            -Recommendation 'Gateway-Zertifikat, CAP/RAP-Richtlinien und Ereignisprotokoll (TerminalServices-Gateway) pruefen.' | Out-Null
+            -Recommendation 'Check gateway certificate, CAP/RAP policies and the event log (TerminalServices-Gateway).' | Out-Null
         try {
             $gwEvents = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TerminalServices-Gateway/Operational'; Level = 1, 2; StartTime = (Get-Date).AddDays(-1 * $script:CtxEventDays) } -MaxEvents 100 -ErrorAction Stop)
             if ($gwEvents.Count -gt 0) {
@@ -253,8 +253,8 @@ function Test-RdsRoles {
 
     if ($rdsRoles | Where-Object { $_.Name -eq 'RDS-Connection-Broker' }) {
         Add-Finding -Category 'RDS' -Id 'RDS-BRK-001' -Severity 'INFO' `
-            -Title 'RD-Verbindungsbroker installiert (Sammlungen moeglich)' `
-            -Recommendation 'Sammlungen/Hosts pruefen, falls RDS-Sammlungen genutzt werden: Get-RDSessionCollection (RDS-Modul).' | Out-Null
+            -Title 'RD Connection Broker installed (collections possible)' `
+            -Recommendation 'Check collections/hosts if RDS collections are used: Get-RDSessionCollection (RDS module).' | Out-Null
     }
 }
 
@@ -280,7 +280,7 @@ function Test-RdpEventLogs {
             Add-Finding -Category 'RDP' -Id ("RDP-EVT-{0}" -f ($l.Log -replace '\W','')) -Severity $sev `
                 -Title ("{0}: {1} Fehler/Warnungen" -f $l.Name, $evts.Count) `
                 -Detail (Trunc $detail 800) `
-                -Recommendation 'Ereignisse im Detail pruefen (Lizenzfehler 4105/1130, Sitzungsfehler 21/23/24/25).' | Out-Null
+                -Recommendation 'Check events in detail (licensing errors 4105/1130, session errors 21/23/24/25).' | Out-Null
         }
     }
 
@@ -305,12 +305,12 @@ function Test-RdpUserRights {
                 Add-Finding -Category 'RDP' -Id 'RDP-RIGHT-001' -Severity 'INFO' `
                     -Title 'RDP-Anmelderechte (SeRemoteInteractiveLogonRight) erfasst' `
                     -Evidence ("SIDs: {0}" -f (Trunc $sids 400)) `
-                    -Recommendation 'Pruefen, dass nur Administratoren/Remote Desktop Users das Recht haben.' | Out-Null
+                    -Recommendation 'Check that only Administrators/Remote Desktop Users have the right.' | Out-Null
             }
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
         }
     } catch {
-        Add-Finding -Category 'RDP' -Id 'RDP-RIGHT-001' -Severity 'SKIPPED' -Title 'RDP-Anmelderechte nicht auswertbar' -Detail $_.Exception.Message | Out-Null
+        Add-Finding -Category 'RDP' -Id 'RDP-RIGHT-001' -Severity 'SKIPPED' -Title 'RDP logon rights cannot be evaluated' -Detail $_.Exception.Message | Out-Null
     }
 }
 

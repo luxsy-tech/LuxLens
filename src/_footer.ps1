@@ -2,17 +2,17 @@
 # ============================================================================
 #  Einstiegspunkt
 # ============================================================================
-# Voraussetzung pruefen: .NET Framework 4.8 (ohne externe Config-Datei erzwungen)
+# Checking requirement: .NET Framework 4.8 (enforced without external config file)
 if (-not (Test-DotNet48)) {
-    $netMsg = 'LuxLens benoetigt Microsoft .NET Framework 4.8 (oder neuer).'
+    $netMsg = 'LuxLens requires Microsoft .NET Framework 4.8 (or newer).'
     if ($Cli) {
         Write-Host $netMsg -ForegroundColor Red
-        Write-Host 'Bitte installieren: https://dotnet.microsoft.com/download/dotnet-framework/net48' -ForegroundColor Red
+        Write-Host 'Please install: https://dotnet.microsoft.com/download/dotnet-framework/net48' -ForegroundColor Red
     } else {
         try {
             Add-Type -AssemblyName System.Windows.Forms
             [System.Windows.Forms.MessageBox]::Show(
-                ($netMsg + "`n`nBitte installieren Sie .NET Framework 4.8 und starten Sie LuxLens erneut."),
+                ($netMsg + "`n`nPlease install .NET Framework 4.8 and start LuxLens again."),
                 'LuxLens', 'OK', 'Error') | Out-Null
         } catch { }
     }
@@ -20,11 +20,11 @@ if (-not (Test-DotNet48)) {
 }
 
 if ($ScopeCsv) {
-    # Bereiche als Einzelstring (z.B. "System|AD") - anfuehrungsfehler-sicher fuer Kindprozesse
+    # Areas as a single string (e.g. "System|AD") - quote-safe for child processes
     $Scope = @($ScopeCsv -split '\|')
 }
 
-# Selbst-Erkennung: laeuft die App als EXE (ps2exe) oder als Skript?
+# Self detection: is the app running as an EXE (ps2exe) or as a script?
 $selfPath = $null
 $selfMode = 'Script'
 try {
@@ -57,9 +57,9 @@ $dispatch = {
 }
 
 if ($selfMode -eq 'Exe') {
-    # In der EXE (ps2exe, -noConsole) wuerde JEDE Host-Ausgabe (Write-Host, Fehler,
-    # Warnungen) ein modales MessageBox oeffnen. Deshalb werden alle Konsolen-
-    # und Fehlerstroeme verschluckt - die Ergebnisse stehen in Bericht/JSON/Live-Log.
+    # In the EXE (ps2exe, -noConsole) EVERY host output (Write-Host, errors,
+    # warnings) would open a modal message box. Therefore all console and
+    # error streams are swallowed - results are in report/JSON/live log.
     $ErrorActionPreference = 'SilentlyContinue'
     & $dispatch 2>$null 3>$null 4>$null 5>$null 6>$null
 } else {

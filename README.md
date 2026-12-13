@@ -1,79 +1,80 @@
 ﻿# LuxLens
 
-**LuxLens** ist eine grafische Diagnose- und Reparatur-Anwendung für Windows-Server und -Clients.
-Eine einzige EXE, kein Setup – Probleme finden, Reparaturen ausführen und den Rest einer KI zur
-Analyse übergeben.
+**LuxLens** is a graphical diagnosis and repair application for Windows servers and clients.
+A single EXE, no setup – find problems automatically, run repairs, and hand everything else to
+an AI for analysis.
 
-![Stil] Dark-Theme mit lila Akzenten – Teil der Lux-Familie (Luxbox, LuxPic).
+Dark theme with purple accents – part of the Lux family (Luxbox, LuxPic).
 
-## Funktionen
+## Features
 
-| Bereich | Inhalt |
+| Area | Content |
 |---|---|
-| **Analyse** | Active Directory/DC, SAP Business One, RDP/RDS, SQL Server, Windows-Standard (Updates, Ereignisprotokolle, Netzwerk, Datenträger, Sicherheit, Dienste, geplante Tasks) |
-| **Problemerkennung** | Automatische Bewertung CRITICAL → OK, mit Beweisen und fertigen Reparaturbefehlen je Problem |
-| **Reparatur & Wartung** | SFC, DISM, chkdsk, Windows-Update-Reset, DNS/Winsock, Zeit/Domäne, SMB/RDP-Härtung |
-| **Performance** | Energieplan, visuelle Effekte, Prozessorplanung, Dienste u. v. m. – mit automatischem **Backup/Wiederherstellung** vor jeder Änderung |
-| **Ausgabe** | KI-fertiger Bericht + vollständige Rohdaten-Sammlung (`RawExports\`) |
+| **Analysis** | Active Directory/DC, SAP Business One, RDP/RDS, SQL Server, Windows standard (updates, event logs, network, storage, security, services, scheduled tasks) |
+| **Problem detection** | Automatic rating CRITICAL → OK, with evidence and ready-to-run repair commands per problem |
+| **Repair & Maintenance** | SFC, DISM, chkdsk, Windows Update reset, DNS/Winsock, time/domain, SMB/RDP hardening |
+| **Performance** | Power plan, visual effects, processor scheduling, services and more – with automatic **backup/restore** before every change |
+| **Output** | AI-ready report plus complete raw data collection (`RawExports\`) |
 
-## Nutzung
+## Usage
 
-**Doppelklick auf `LuxLens.exe`** (fordert Administratorrechte an). Danach im Reiter „Analyse"
-die Bereiche wählen und **„Analyse starten"** – Befunde laufen live ins Fenster.
+**Double-click `LuxLens.exe`** (requests administrator rights). In the **Analysis** tab choose
+the areas and hit **„Start Analysis"** – findings stream live into the window.
 
-## Logs an eine KI übergeben
+## Handing the logs to an AI
 
-So bekommst du jede verbliebene Fehlersuche in wenigen Schritten von einer KI gelöst:
+Get every remaining troubleshooting step solved by an AI in four steps:
 
-1. **Analyse starten** in LuxLens (Reiter „Analyse").
-2. Reiter **„Berichte & Rohdaten"** → **„KI-Log öffnen"**.
-   Das ist die Datei `Reports\<RECHNER>_<DATUM>\LuxLens_KI-Log.md` (alternativ „Ordner öffnen"
-   oder „ZIP erstellen" für den Versand inkl. Rohdaten).
-3. Die Datei (oder das ZIP) bei einer KI anhängen – z. B. ChatGPT, Claude, Gemini, Copilot –
-   und dazu diesen **Prompt** senden:
+1. Run an analysis in LuxLens (tab „Analysis").
+2. Open tab **„Reports & Raw Data"** → **„Open AI Log"**.
+   That is the file `Reports\<HOST>_<DATE>\LuxLens_AI-Log.md` (alternatively „Open Folder"
+   or „Create ZIP" to include the raw data).
+3. Attach the file (or the ZIP) to an AI – e.g. ChatGPT, Claude, Gemini, Copilot –
+   and send this **prompt**:
 
 ```text
-Du bist erfahrener Windows-Server-Administrator (AD/DC, RDP/RDS, SQL Server, SAP Business One).
-Im Anhang findest du den automatischen Analyse-Bericht eines Windows-Servers (LuxLens_KI-Log.md).
+You are an experienced Windows server administrator (AD/domain controller, RDP/RDS,
+SQL Server, SAP Business One). The attachment is an automatic analysis report of a
+Windows server (LuxLens_AI-Log.md).
 
-Arbeite wie folgt:
-1. Liste ALLE CRITICAL/HIGH/MEDIUM-Probleme nach Dringlichkeit priorisiert auf.
-2. Gib zu jedem Problem eine kurze Ursachen-Hypothese basierend auf den Beweisen im Bericht.
-3. Erstelle einen konkreten Reparaturplan mit exakten PowerShell-Befehlen
-   (Schritt für Schritt, sicher, reversibel).
-4. Erkenne Zusammenhänge zwischen Befunden (z. B. Zeitabweichung → Kerberos-Fehler
-   → RDP-Anmeldung schlägt fehl) und behandle Ursachen vor Symptomen.
-5. Weise auf Informationen hin, die dir für die weitere Fehlersuche fehlen,
-   und nenne genau den Befehl oder die Datei, die du dafür brauchst.
-6. Antworte auf Deutsch als Tabelle: Priorität | Problem | Ursache | Maßnahme | Befehl.
+Work as follows:
+1. List ALL CRITICAL/HIGH/MEDIUM problems, prioritized by urgency.
+2. For each problem give a short root-cause hypothesis based on the evidence in the report.
+3. Create a concrete repair plan with exact PowerShell commands
+   (step by step, safe, reversible).
+4. Identify connections between findings (e.g. time drift -> Kerberos errors
+   -> RDP logon failure) and address root causes before symptoms.
+5. Point out any information you still need for further troubleshooting,
+   and name the exact command or file you would need for it.
+6. Answer in English as a table: Priority | Problem | Cause | Action | Command.
 ```
 
-> **Tipp:** Die ersten Schritte laufen ohne diesen Prompt – der Bericht enthält bereits einen
-> Abschnitt „Anweisungen für die KI-Analyse". Der Prompt sorgt dafür, dass auch in Folgefragen
-> (z. B. „Analysiere jetzt die Rohdaten aus RawExports") Stil und Tiefgang bleiben.
+> **Tip:** The first round works even without this prompt – the report already contains a
+> section „Instructions for the AI Analysis". The prompt keeps style and depth consistent
+> in follow-up questions (e.g. „now analyze the raw data from RawExports").
 
-4. **Bei Bedarf nachlegen:** Weitere Dateien aus `RawExports\` (Ereignisprotokoll-Auszüge,
-   `dcdiag`, `repadmin`, SQL-/SAP-Logs …) als Kontext anhängen. Die KI sagt dir im Schritt 5
-   selbst, welche Daten sie noch braucht.
+4. **Add more context if asked:** attach further files from `RawExports\` (event log excerpts,
+   `dcdiag`, `repadmin`, SQL/SAP logs …). Step 5 of the prompt tells you exactly which data
+   the AI still needs.
 
-## Voraussetzungen
+## Requirements
 
-- Windows 10/11 oder Server 2016+ · PowerShell 5.1 (enthalten)
-- **.NET Framework 4.8** (wird beim Start geprüft; auf aktuellen Windows-Versionen enthalten)
-- Administratorrechte empfohlen (sonst werden Teile der Prüfungen übersprungen)
-- Optional für Detailprüfungen: `sqlcmd`, RSAT-Module, `dcdiag`/`repadmin`
+- Windows 10/11 or Server 2016+ · PowerShell 5.1 (included)
+- **.NET Framework 4.8** (checked at startup; included in current Windows versions)
+- Administrator rights recommended (otherwise parts of the checks are skipped)
+- Optional for deep checks: `sqlcmd`, RSAT modules, `dcdiag`/`repadmin`
 
-## Hinweise
+## Notes
 
-- Die **Analyse ist nur lesend** – Reparaturen und Performance-Änderungen laufen ausschließlich
-  über die entsprechenden Reiter und werden vorher bestätigt (Performance-Änderungen mit Backup).
-- Analyse-Ergebnisse landen in `Reports\<RECHNER>_<DATUM>\` und sind **nicht** Teil des
-  Repositories (sie enthalten maschinenspezifische Daten).
+- **Analysis is read-only** – repairs and performance changes only run via the corresponding
+  tabs and are confirmed first (performance changes with a backup).
+- Analysis results go to `Reports\<HOST>_<DATE>\` and are **not** part of the repository
+  (they contain machine-specific data).
 
-## Build aus Quellen (optional)
+## Build from source (optional)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File src\build_exe.ps1
 ```
 
-Erzeugt `LuxLens.exe` als Einzeldatei (Manifest mit DPI/Admin eingebettet, ohne Config-Datei).
+Produces `LuxLens.exe` as a single file (DPI/admin manifest embedded, no config file).

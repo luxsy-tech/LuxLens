@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  LuxLens - Runner.ps1
-#  Fuehrt eine vollstaendige Analyse durch (CLI-Modus / Hintergrundprozess der GUI)
+#  Fuehrt eine vollstaendige Analysis durch (CLI-Modus / Backgroundprozess der GUI)
 # ============================================================================
 
 function Start-LuxLensAnalysis {
@@ -45,15 +45,15 @@ function Start-LuxLensAnalysis {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
     }
 
-    Write-Section ('LuxLens v{0} - Windows-Analyse' -f $script:ToolVersion)
-    Write-Log ("Rechner: {0} | Bereiche: {1} | Modus: {2} | Ausgabe: {3}" -f $env:COMPUTERNAME, ($Scope -join ', '), $(if ($Quick) { 'Schnell' } else { 'Voll' }), $outDir) 'INFO'
+    Write-Section ('LuxLens v{0} - Windows Analysis' -f $script:ToolVersion)
+    Write-Log ("Host: {0} | Areas: {1} | Mode: {2} | Output: {3}" -f $env:COMPUTERNAME, ($Scope -join ', '), $(if ($Quick) { 'Quick' } else { 'Full' }), $outDir) 'INFO'
 
     if (-not (Test-IsAdmin)) {
-        Write-Log 'HINWEIS: Ohne Administratorrechte sind viele Pruefungen eingeschraenkt!' 'WARN'
+        Write-Log 'NOTE: Many checks are limited without administrator privileges!' 'WARN'
     }
 
     # Kontext ermitteln
-    Write-Log 'Systemkontext wird ermittelt ...' 'INFO'
+    Write-Log 'Collecting system context ...' 'INFO'
     $script:Ctx = Get-SystemContext
     $script:Ctx.RawDir = $rawDir
     $script:Ctx.OutDir = $outDir
@@ -65,11 +65,11 @@ function Start-LuxLensAnalysis {
         $transcriptStarted = $true
     } catch { }
 
-    Write-Log ("Erkannt: {0} ({1}) | Domäne: {2} | RAM: {3} GB | Uptime: {4} Tage" -f $script:Ctx.OS, $script:Ctx.DomainRoleName, $script:Ctx.Domain, $script:Ctx.TotalRAM_GB, $script:Ctx.UptimeDays) 'INFO'
+    Write-Log ("Detected: {0} ({1}) | Domain: {2} | RAM: {3} GB | Uptime: {4} days" -f $script:Ctx.OS, $script:Ctx.DomainRoleName, $script:Ctx.Domain, $script:Ctx.TotalRAM_GB, $script:Ctx.UptimeDays) 'INFO'
 
     # Allgemeine Rohdaten
-    Write-Section 'ALLGEMEINE ROHDATEN'
-    Write-Log 'Systeminformationen werden gesammelt ...' 'INFO'
+    Write-Section 'GENERAL RAW DATA'
+    Write-Log 'Collecting system information ...' 'INFO'
     Invoke-External -Name 'systeminfo' -FilePath 'systeminfo.exe' -TimeoutSec 90 | Out-Null
     Invoke-External -Name 'tasklist_svc' -FilePath 'tasklist.exe' -Arguments @('/svc') -TimeoutSec 60 | Out-Null
     $hotfixes = @(Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descending | Select-Object -First 25 | ForEach-Object {
@@ -79,12 +79,12 @@ function Start-LuxLensAnalysis {
 
     # SAP-Umgebung frueh erkennen (wird fuer SQL-Bewertung verwendet)
     try {
-        Write-Log 'SAP-Umgebung wird erkannt ...' 'INFO'
+        Write-Log 'Detecting SAP environment ...' 'INFO'
         Get-SapEnvironment | Out-Null
     } catch { }
 
     # Pruefungen
-    Write-Section 'PRUEFUNGEN'
+    Write-Section 'CHECKS'
     $runAll   = ($Scope -contains 'All')
     if ($runSystem  = $runAll -or ($Scope -contains 'System'))    { Invoke-SystemChecks }
     if ($runEvent   = $runAll -or ($Scope -contains 'EventLog'))  { Invoke-EventLogChecks }
@@ -98,14 +98,14 @@ function Start-LuxLensAnalysis {
     if ($runTasks   = $runAll -or ($Scope -contains 'Tasks'))     { Invoke-TasksServicesChecks }
 
     # Berichte
-    Write-Section 'BERICHTE ERSTELLEN'
-    $reportPath = Join-Path $outDir 'LuxLens_Bericht.md'
-    $jsonPath   = Join-Path $outDir 'LuxLens_Bericht.json'
-    $aiPath     = Join-Path $outDir 'LuxLens_KI-Log.md'
+    Write-Section 'GENERATING REPORTS'
+    $reportPath = Join-Path $outDir 'LuxLens_Report.md'
+    $jsonPath   = Join-Path $outDir 'LuxLens_Report.json'
+    $aiPath     = Join-Path $outDir 'LuxLens_AI-Log.md'
 
-    Write-Log 'Markdown-Bericht wird geschrieben ...' 'INFO'
+    Write-Log 'Writing Markdown report ...' 'INFO'
     Write-AiReport -Path $reportPath
-    Write-Log 'JSON-Bericht wird geschrieben ...' 'INFO'
+    Write-Log 'Writing JSON report ...' 'INFO'
     Write-JsonReport -Path $jsonPath
     Copy-Item -LiteralPath $reportPath -Destination $aiPath -Force
 
@@ -116,19 +116,19 @@ function Start-LuxLensAnalysis {
 
     $zipPath = $null
     if ($Zip) {
-        Write-Log 'ZIP-Archiv wird erstellt ...' 'INFO'
+        Write-Log 'Creating ZIP archive ...' 'INFO'
         $zipPath = Join-Path $OutputPath ("{0}_{1}.zip" -f $env:COMPUTERNAME, $stamp)
         try {
             Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zipPath -Force -ErrorAction Stop
-            Write-Log ("ZIP erstellt: {0}" -f $zipPath) 'OK'
+            Write-Log ("ZIP created: {0}" -f $zipPath) 'OK'
         } catch {
-            Write-Log ("ZIP-Erstellung fehlgeschlagen: {0}" -f $_.Exception.Message) 'WARN'
+            Write-Log ("ZIP creation failed: {0}" -f $_.Exception.Message) 'WARN'
             $zipPath = $null
         }
     }
 
     $dur = (Get-Date) - $script:StartTime
-    Write-Log ("Analyse abgeschlossen in {0} Sekunden. Befunde: {1}" -f [math]::Round($dur.TotalSeconds, 0), @($script:Findings).Count) 'OK'
+    Write-Log ("Analysis completed in {0} seconds. Findings: {1}" -f [math]::Round($dur.TotalSeconds, 0), @($script:Findings).Count) 'OK'
     Write-ConsoleSummary -ReportPath $reportPath -JsonPath $jsonPath
 
     # Ergebnis-Zusammenfassung fuer die GUI

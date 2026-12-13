@@ -41,8 +41,8 @@ function Test-SqlInstanceBasics {
     $instances = Get-SqlInstances
     if ($instances.Count -eq 0) {
         Add-Finding -Category 'SQLServer' -Id 'SQL-000' -Severity 'SKIPPED' `
-            -Title 'Keine SQL-Server-Instanzen gefunden (Registry leer)' `
-            -Detail 'Microsoft SQL Server ist nicht installiert (oder wurde unter anderem Namen installiert).' | Out-Null
+            -Title 'No SQL Server instances found (registry empty)' `
+            -Detail 'Microsoft SQL Server is not installed (or was installed under a different name).' | Out-Null
         return
     }
     $script:SqlInstances = $instances
@@ -58,7 +58,7 @@ function Test-SqlInstanceBasics {
         $dataRoot = Get-RegValue $setupKey 'SQLDataRoot' ''
 
         Add-Finding -Category 'SQLServer' -Id ("SQL-INST-{0}" -f ($name -replace '\W','_')) -Severity 'INFO' `
-            -Title ("SQL-Server-Instanz gefunden: {0}" -f $name) `
+            -Title ("SQL Server instance found: {0}" -f $name) `
             -Evidence ("Version: {0} | Edition: {1} | Patchlevel: {2} | Pfad: {3}" -f $version, $edition, $patch, $dataRoot) | Out-Null
 
         # Dienste
@@ -67,13 +67,13 @@ function Test-SqlInstanceBasics {
         $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
         if ($svc -and $svc.Status -ne 'Running') {
             Add-Finding -Category 'SQLServer' -Id ("SQL-SVC-{0}" -f ($name -replace '\W','_')) -Severity 'CRITICAL' `
-                -Title ("SQL-Server-Dienst laeuft NICHT: {0} (Instanz {1})" -f $svcName, $name) `
+                -Title ("SQL Server service NOT running: {0} (instance {1})" -f $svcName, $name) `
                 -Detail ("Status: {0} | Starttyp: {1}" -f $svc.Status, $svc.StartType) `
-                -Recommendation 'SQL-Dienst starten und Fehlerprotokoll pruefen. SAP Business One/Anwendungen koennen ohne DB nicht arbeiten.' `
+                -Recommendation 'Start the SQL service and check the error log. SAP Business One/applications cannot work without the DB.' `
                 -FixCommands @(("Start-Service -Name '{0}'" -f $svcName)) | Out-Null
         } elseif ($svc) {
             Add-Finding -Category 'SQLServer' -Id ("SQL-SVC-{0}" -f ($name -replace '\W','_')) -Severity 'OK' `
-                -Title ("SQL-Server-Dienst laeuft: {0}" -f $svcName) `
+                -Title ("SQL Server service running: {0}" -f $svcName) `
                 -Evidence ("Starttyp: {0}" -f $svc.StartType) | Out-Null
         }
 
@@ -82,11 +82,11 @@ function Test-SqlInstanceBasics {
             if ($agent.Status -ne 'Running') {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-AGENT-{0}" -f ($name -replace '\W','_')) -Severity 'MEDIUM' `
                     -Title ("SQL Server Agent gestoppt: {0}" -f $agentName) `
-                    -Recommendation 'SQL Agent starten, wenn Wartungsplaene/Backups ueber Jobs laufen.' `
+                    -Recommendation 'Start SQL Agent if maintenance plans/backups run via jobs.' `
                     -FixCommands @(("Start-Service -Name '{0}'" -f $agentName)) | Out-Null
             } else {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-AGENT-{0}" -f ($name -replace '\W','_')) -Severity 'OK' `
-                    -Title ("SQL Server Agent laeuft: {0}" -f $agentName) | Out-Null
+                    -Title ("SQL Server Agent running: {0}" -f $agentName) | Out-Null
             }
         }
 
@@ -96,12 +96,12 @@ function Test-SqlInstanceBasics {
         $ipAllKey = "$tcpKey\IPAll"
         $tcpPort = Get-RegValue $ipAllKey 'TcpPort' ''
         $dynPort = Get-RegValue $ipAllKey 'TcpDynamicPorts' ''
-        $portText = if ($tcpPort) { $tcpPort } elseif ($dynPort) { "dynamisch ($dynPort)" } else { 'unbekannt' }
+        $portText = if ($tcpPort) { $tcpPort } elseif ($dynPort) { "dynamisch ($dynPort)" } else { 'unknown' }
 
         if ($tcpEnabled -ne 1) {
             Add-Finding -Category 'SQLServer' -Id ("SQL-TCP-{0}" -f ($name -replace '\W','_')) -Severity 'HIGH' `
                 -Title ("SQL-Server TCP/IP deaktiviert (Instanz {0})" -f $name) `
-                -Recommendation 'TCP/IP in der SQL Server-Konfiguration aktivieren, sonst sind nur lokale/Shared-Memory-Verbindungen moeglich.' | Out-Null
+                -Recommendation 'Enable TCP/IP in the SQL Server configuration, otherwise only local/shared memory connections are possible.' | Out-Null
         } else {
             Add-Finding -Category 'SQLServer' -Id ("SQL-TCP-{0}" -f ($name -replace '\W','_')) -Severity 'OK' `
                 -Title ("SQL-Server TCP/IP aktiv (Port {0}, Instanz {1})" -f $portText, $name) | Out-Null
@@ -120,8 +120,8 @@ function Test-SqlInstanceBasics {
         $browser = Get-Service -Name 'SQLBrowser' -ErrorAction SilentlyContinue
         if ($browser -and $browser.Status -ne 'Running') {
             Add-Finding -Category 'SQLServer' -Id 'SQL-BROWSER' -Severity 'MEDIUM' `
-                -Title 'SQL Browser-Dienst laeuft nicht (benannte Instanzen!)' `
-                -Recommendation 'SQL Browser starten, damit Clients benannte Instanzen aufloesen koennen.' `
+                -Title 'SQL Browser service is not running (named instances!)' `
+                -Recommendation 'Start SQL Browser so clients can resolve named instances.' `
                 -FixCommands @('Start-Service SQLBrowser') | Out-Null
         }
     }
@@ -137,7 +137,7 @@ function Test-SqlErrorLog {
         $errLog = Join-Path $logDir 'ERRORLOG'
         if (-not (Test-Path -LiteralPath $errLog)) {
             Add-Finding -Category 'SQLServer' -Id ("SQL-LOG-{0}" -f ($inst.Name -replace '\W','_')) -Severity 'SKIPPED' `
-                -Title ("SQL-Fehlerprotokoll nicht gefunden: {0}" -f $errLog) | Out-Null
+                -Title ("SQL error log not found: {0}" -f $errLog) | Out-Null
             continue
         }
 
@@ -145,7 +145,7 @@ function Test-SqlErrorLog {
             $lines = Get-Content -LiteralPath $errLog -Tail 3000 -ErrorAction Stop
         } catch {
             Add-Finding -Category 'SQLServer' -Id ("SQL-LOG-{0}" -f ($inst.Name -replace '\W','_')) -Severity 'LOW' `
-                -Title 'SQL-Fehlerprotokoll nicht lesbar' -Detail $_.Exception.Message | Out-Null
+                -Title 'SQL error log not readable' -Detail $_.Exception.Message | Out-Null
             continue
         }
 
@@ -155,14 +155,14 @@ function Test-SqlErrorLog {
 
         # Spezifische Muster
         $patterns = @(
-            @{ Pat = 'Error: 8(23|24|25)'; Sev = 'CRITICAL'; Title = 'SQL-Datenbank-Beschädigung/Korruptionsfehler (823/824/825)'; Rec = 'Datenbank sofort pruefen (DBCC CHECKDB), Backups validieren.' },
-            @{ Pat = 'Error: 701';       Sev = 'HIGH';     Title = 'SQL Server: nicht genug Arbeitsspeicher (701)'; Rec = 'MaxServerMemory/Verfuegbarkeit pruefen.' },
-            @{ Pat = 'Error: 1101';      Sev = 'HIGH';     Title = 'SQL Server: kein Speicher fuer Datenbankseiten (1101)'; Rec = 'TempDB/Speicherauslastung pruefen.' },
-            @{ Pat = 'Error: 1105';      Sev = 'HIGH';     Title = 'SQL Server: keine Platz fuer Transaktionsprotokoll (1105)'; Rec = 'Platz freigeben, Log-Dateien sichern/verkleinern.' },
-            @{ Pat = 'Error: 9002';      Sev = 'HIGH';     Title = 'Transaktionsprotokoll voll (9002)'; Rec = 'Log-Backup durchfuehren, Recovery-Model/Platz pruefen.' },
-            @{ Pat = 'Error: 18456';     Sev = 'MEDIUM';   Title = 'SQL-Anmeldung fehlgeschlagen (18456)'; Rec = 'Login-Problem: Benutzername/Passwort/Rechte/Authentication Mode.' },
-            @{ Pat = 'Error: 833';       Sev = 'MEDIUM';   Title = 'Lange E/A-Operation (833)'; Rec = 'Storage-Performance/Latenzen pruefen.' },
-            @{ Pat = 'Error: 17182';     Sev = 'MEDIUM';   Title = 'SQL Server Startup/Konfigurationsproblem (17182)'; Rec = 'Startparameter und Fehlerprotokoll pruefen.' },
+            @{ Pat = 'Error: 8(23|24|25)'; Sev = 'CRITICAL'; Title = 'SQL database corruption errors (823/824/825)'; Rec = 'Check the database immediately (DBCC CHECKDB), validate backups.' },
+            @{ Pat = 'Error: 701';       Sev = 'HIGH';     Title = 'SQL Server: not enough memory (701)'; Rec = 'Check MaxServerMemory/availability.' },
+            @{ Pat = 'Error: 1101';      Sev = 'HIGH';     Title = 'SQL Server: no memory for database pages (1101)'; Rec = 'Check TempDB/memory usage.' },
+            @{ Pat = 'Error: 1105';      Sev = 'HIGH';     Title = 'SQL Server: no space for the transaction log (1105)'; Rec = 'Platz freigeben, Log-Dateien sichern/verkleinern.' },
+            @{ Pat = 'Error: 9002';      Sev = 'HIGH';     Title = 'Transaktionsprotokoll voll (9002)'; Rec = 'Run a log backup, check recovery model/space.' },
+            @{ Pat = 'Error: 18456';     Sev = 'MEDIUM';   Title = 'SQL login failed (18456)'; Rec = 'Login-Problem: Benutzername/Passwort/Rechte/Authentication Mode.' },
+            @{ Pat = 'Error: 833';       Sev = 'MEDIUM';   Title = 'Lange E/A-Operation (833)'; Rec = 'Check storage performance/latencies.' },
+            @{ Pat = 'Error: 17182';     Sev = 'MEDIUM';   Title = 'SQL Server Startup/Konfigurationsproblem (17182)'; Rec = 'Check startup parameters and the error log.' },
             @{ Pat = 'deadlock';         Sev = 'LOW';      Title = 'Deadlocks im SQL-Fehlerprotokoll'; Rec = 'Deadlock-Trace (1222) aktivieren, betroffene Abfragen optimieren.' }
         )
         foreach ($p in $patterns) {
@@ -182,7 +182,7 @@ function Test-SqlErrorLog {
             Add-Finding -Category 'SQLServer' -Id ("SQL-LOG-{0}" -f ($inst.Name -replace '\W','_')) -Severity 'MEDIUM' `
                 -Title ("SQL-Fehlerprotokoll von {0}: {1} fehlerartige Zeilen" -f $inst.Name, $errors.Count) `
                 -Evidence (Trunc (($recent | Select-Object -First 5) -join ' | ') 800) `
-                -Recommendation 'Fehlerprotokoll im Detail pruefen (Rohdaten SQL\SQL_ErrorLog_*.txt).' | Out-Null
+                -Recommendation 'Check the error log in detail (raw data SQL\SQL_ErrorLog_*.txt).' | Out-Null
         }
     }
 }
@@ -190,7 +190,7 @@ function Test-SqlErrorLog {
 function Test-SqlDatabases {
     if (-not (Get-CommandSafe 'sqlcmd.exe')) {
         Add-Finding -Category 'SQLServer' -Id 'SQL-DB-000' -Severity 'SKIPPED' `
-            -Title 'sqlcmd.exe nicht installiert - DB-Details konnten nicht abgefragt werden' `
+            -Title 'sqlcmd.exe not installed - DB details could not be queried' `
             -Detail 'Installieren Sie "SQL Server Command Line Utilities" oder fuehren Sie die Abfragen im SSMS aus.' | Out-Null
         return
     }
@@ -205,7 +205,7 @@ function Test-SqlDatabases {
             Add-Finding -Category 'SQLServer' -Id ("SQL-CONN-{0}" -f $tag) -Severity 'MEDIUM' `
                 -Title ("Keine Verbindung zur SQL-Instanz {0} via sqlcmd" -f $iName) `
                 -Evidence (Trunc $conn.Error 500) `
-                -Recommendation 'Pruefen: Dienst laeuft, TCP/IP aktiv, Windows-Authentifizierung/Berechtigungen (sysadmin oder public + VIEW SERVER STATE).' | Out-Null
+                -Recommendation 'Check: service running, TCP/IP enabled, Windows authentication/permissions (sysadmin or public + VIEW SERVER STATE).' | Out-Null
             continue
         }
         $versionLine = ($conn.Data | Select-Object -First 1)
@@ -222,7 +222,7 @@ function Test-SqlDatabases {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-DBSTATE-{0}" -f $tag) -Severity 'CRITICAL' `
                     -Title ("Instanz {0}: {1} Datenbank(en) nicht ONLINE" -f $iName, $bad.Count) `
                     -Evidence (Trunc ($bad -join ' | ') 700) `
-                    -Recommendation 'Datenbanken wiederherstellen/online setzen: ALTER DATABASE <Name> SET ONLINE; Zustand (RECOVERY_PENDING, SUSPECT, OFFLINE) pruefen.' `
+                    -Recommendation 'Restore/bring databases online: ALTER DATABASE <name> SET ONLINE; check state (RECOVERY_PENDING, SUSPECT, OFFLINE).' `
                     -FixCommands @('SELECT name, state_desc, user_access_desc FROM sys.databases WHERE state_desc <> ''ONLINE''') | Out-Null
             } else {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-DBSTATE-{0}" -f $tag) -Severity 'OK' `
@@ -234,7 +234,7 @@ function Test-SqlDatabases {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-DBREC-{0}" -f $tag) -Severity 'LOW' `
                     -Title ("Instanz {0}: {1} Datenbank(en) im SIMPLE-Recovery-Modus" -f $iName, $simple.Count) `
                     -Evidence (Trunc ($simple -join ', ') 500) `
-                    -Recommendation 'Fuer produktive Daten (SAP Business One) FULL-Recovery + regelmaessige Log-Backups verwenden.' | Out-Null
+                    -Recommendation 'Use FULL recovery + regular log backups for productive data (SAP Business One).' | Out-Null
             }
         }
 
@@ -261,7 +261,7 @@ function Test-SqlDatabases {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-BACKUP-{0}" -f $tag) -Severity 'MEDIUM' `
                     -Title ("Instanz {0}: veraltete Backups ({1} Datenbank(en) > 7 Tage)" -f $iName, $old.Count) `
                     -Evidence (Trunc ($old -join ' | ') 700) `
-                    -Recommendation 'Backup-Haeufigkeit pruefen; ohne aktuelles Backup ist kein Point-in-Time-Recovery moeglich.' | Out-Null
+                    -Recommendation 'Check backup frequency; without a current backup point-in-time recovery is impossible.' | Out-Null
             } else {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-BACKUP-{0}" -f $tag) -Severity 'OK' `
                     -Title ("Instanz {0}: Backups aktuell" -f $iName) `
@@ -291,9 +291,9 @@ function Test-SqlDatabases {
         if ($jobRes.Ok -and $jobRes.Data.Count -gt 0) {
             Save-Raw -Name ("SQL_FailedJobs_{0}" -f $iName) -Content ($jobRes.Data -join "`r`n") -SubDir 'SQL' | Out-Null
             Add-Finding -Category 'SQLServer' -Id ("SQL-JOBS-{0}" -f $tag) -Severity 'MEDIUM' `
-                -Title ("Instanz {0}: fehlgeschlagene SQL-Agent-Jobs" -f $iName) `
+                -Title ("Instance {0}: failed SQL Agent jobs" -f $iName) `
                 -Evidence (Trunc (($jobRes.Data | Select-Object -First 5) -join ' | ') 800) `
-                -Recommendation 'Jobs (oft Backups/Wartungsplaene) pruefen und Fehlerursache beheben.' | Out-Null
+                -Recommendation 'Check jobs (often backups/maintenance plans) and fix the cause.' | Out-Null
         }
 
         # Dateigroessen/Platz
@@ -308,7 +308,7 @@ function Test-SqlDatabases {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-LOGSIZE-{0}" -f $tag) -Severity 'LOW' `
                     -Title ("Instanz {0}: grosse Transaktionsprotokolle (>10 GB)" -f $iName) `
                     -Evidence (Trunc ($bigLogs -join ' | ') 600) `
-                    -Recommendation 'Log-Backups haeufiger durchfuehren und Recovery-Model pruefen - grosse Logs fuellen das Volume.' | Out-Null
+                    -Recommendation 'Run log backups more often and check the recovery model - large logs fill the volume.' | Out-Null
             }
         }
     }

@@ -26,8 +26,8 @@ Invoke-ps2exe `
     -description 'Windows Diagnose & Reparatur' `
     -product 'LuxLens' `
     -company 'LuxLens' `
-    -version '2.6.0.0' `
-    -copyright 'LuxLens 2.6' `
+    -version '1.0.0.0' `
+    -copyright 'LuxLens 1.0' `
     -Verbose:$false | Out-Null
 
 Write-Host '[3/4] Nebenprodukte entfernen (Config/Manifest-Dateien) ...'

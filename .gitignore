@@ -1,0 +1,10 @@
+# Analyse-Ergebnisse enthalten maschinenspezifische Daten und werden nicht versioniert
+Reports/
+*.zip
+
+# Build-Artefakte
+/LuxLens.ps1
+*.win32manifest
+
+# Temporaeres
+src/*.png

@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  LuxLens - Checks.Network.ps1
-#  IP-Konfiguration, DNS, Firewall, SMB, Ports, Proxy, TCP-Einstellungen
+#  IP-Konfiguration, DNS, Firewall, SMB, Ports, Proxy, TCP Settings
 # ============================================================================
 
 function Test-NetworkConfig {
@@ -24,7 +24,7 @@ function Test-NetworkConfig {
         Save-Raw -Name 'Network_Adapters' -Content ($lines -join "`r`n") -SubDir 'Commands' | Out-Null
 
         Add-Finding -Category 'Network' -Id 'NET-CFG-001' -Severity 'INFO' `
-            -Title ("Networkadapter: {0} (aktiv: {1})" -f $adapters.Count, @($adapters | Where-Object { $_.Status -eq 'Up' }).Count) `
+            -Title ("Network adapters: {0} (active: {1})" -f $adapters.Count, @($adapters | Where-Object { $_.Status -eq 'Up' }).Count) `
             -Evidence (Trunc ($lines -join ' | ') 800) | Out-Null
 
         # Mehrere Default-Gateways?
@@ -32,7 +32,7 @@ function Test-NetworkConfig {
         if ($gws.Count -gt 1) {
             Add-Finding -Category 'Network' -Id 'NET-CFG-002' -Severity 'MEDIUM' `
                 -Title ("Mehrere Default-Gateways konfiguriert: {0}" -f ($gws -join ', ')) `
-                -Recommendation 'Nur EIN Default-Gateway pro System (weitere Routen statisch eintragen) - sonst Routingprobleme.' | Out-Null
+                -Recommendation 'Only ONE default gateway per system (add further routes statically) - otherwise routing problems.' | Out-Null
         }
     } catch {
         Add-Finding -Category 'Network' -Id 'NET-CFG-000' -Severity 'SKIPPED' -Title 'Network configuration cannot be queried' -Detail $_.Exception.Message | Out-Null
@@ -54,7 +54,7 @@ function Test-NetworkConfig {
             $info = "DNS-Server: " + ($dnsServers -join ', ')
             if ($nonDomainDns.Count -gt 0 -and $dnsServers.Count -gt 1) {
                 Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'MEDIUM' `
-                    -Title 'DNS-Mix aus internen und externen DNS-Servern' `
+                    -Title 'DNS mix of internal and external DNS servers' `
                     -Detail $info `
                     -Recommendation 'In domains enter ONLY internal DNS servers (configure forwarders on the DNS server). External DNS entries cause logon/GPO problems.' | Out-Null
             } else {
@@ -88,25 +88,25 @@ function Test-Firewall {
         foreach ($p in $profiles) {
             if ($p.Enabled -ne $true) {
                 Add-Finding -Category 'Network' -Id ("NET-FW-{0}" -f $p.Name) -Severity 'HIGH' `
-                    -Title ("Windows-Firewall deaktiviert: Profil {0}" -f $p.Name) `
-                    -Recommendation 'Firewall aktivieren - Schutz vor lateraler Bewegung und unautorisierten Diensten.' `
+                    -Title ("Windows Firewall deaktiviert: Profil {0}" -f $p.Name) `
+                    -Recommendation 'Enable the firewall - protection against lateral movement and unauthorized services.' `
                     -FixCommands @(("Set-NetFirewallProfile -Name {0} -Enabled True" -f $p.Name)) | Out-Null
             } else {
                 $block = if ($p.DefaultInboundAction -eq 'Block') { 'OK' } else { 'WARN' }
                 if ($block -eq 'WARN') {
                     Add-Finding -Category 'Network' -Id ("NET-FW-{0}" -f $p.Name) -Severity 'MEDIUM' `
-                        -Title ("Firewall-Profil {0}: eingehend standardmaessig NICHT blockiert" -f $p.Name) `
+                        -Title ("Firewall profile {0}: inbound NOT blocked by default" -f $p.Name) `
                         -FixCommands @(("Set-NetFirewallProfile -Name {0} -DefaultInboundAction Block" -f $p.Name)) | Out-Null
                 } else {
                     Add-Finding -Category 'Network' -Id ("NET-FW-{0}" -f $p.Name) -Severity 'OK' `
-                        -Title ("Firewall-Profil {0} aktiv (eingehend blockiert)" -f $p.Name) | Out-Null
+                        -Title ("Firewall profile {0} active (inbound blocked)" -f $p.Name) | Out-Null
                 }
             }
         }
         $rules = @(Get-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -ErrorAction SilentlyContinue)
         Save-Raw -Name 'Firewall_AllowRules' -Content (($rules | ForEach-Object { "{0} | {1} | {2}" -f $_.DisplayName, $_.Profile, $_.Group }) -join "`r`n") -SubDir 'Commands' -TruncateChars 120000 | Out-Null
         Add-Finding -Category 'Network' -Id 'NET-FW-RULES' -Severity 'INFO' `
-            -Title ("Aktivierte eingehende Erlaubnis-Regeln: {0}" -f $rules.Count) `
+            -Title ("Enabled inbound allow rules: {0}" -f $rules.Count) `
             -Recommendation 'Check the rule list in raw data - remove unneeded allowances.' | Out-Null
     } catch {
         Add-Finding -Category 'Network' -Id 'NET-FW-000' -Severity 'SKIPPED' -Title 'Firewall configuration cannot be queried' -Detail $_.Exception.Message | Out-Null
@@ -118,8 +118,8 @@ function Test-SmbSettings {
         $cfg = Get-SmbServerConfiguration -ErrorAction Stop
         if ($cfg.EnableSMB1Protocol) {
             Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'CRITICAL' `
-                -Title 'SMBv1 ist AKTIVIERT (veraltet und unsicher!)' `
-                -Recommendation 'Disable SMBv1 (WannaCry/EternalBlue). Voraussetzung: keine alten Geraete/Clients.' `
+                -Title 'SMBv1 is ENABLED (outdated and insecure!)' `
+                -Recommendation 'Disable SMBv1 (WannaCry/EternalBlue). Requirement: no legacy devices/clients.' `
                 -FixCommands @('Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force', 'Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart') | Out-Null
         } else {
             Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'OK' -Title 'SMBv1 ist deaktiviert' | Out-Null
@@ -144,7 +144,7 @@ function Test-SmbSettings {
         $start = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Services\mrxsmb10' 'Start' 4
         if ($start -lt 4) {
             Add-Finding -Category 'Network' -Id 'NET-SMB1C' -Severity 'HIGH' `
-                -Title 'SMBv1-Client-Treiber (mrxsmb10) ist aktiv' `
+                -Title 'SMBv1 client driver (mrxsmb10) is active' `
                 -Recommendation 'Disable the SMBv1 client (Start=4) if there are no legacy devices.' | Out-Null
         }
     }
@@ -173,7 +173,7 @@ function Test-ListeningPorts {
         if ($hit.Count -gt 0) { $found += ("{0} ({1})" -f $notable[$p], $p) }
     }
     Add-Finding -Category 'Network' -Id 'NET-PORT-001' -Severity 'INFO' `
-        -Title ("Lauschende Ports gesamt: {0} | Wichtige: {1}" -f $listeners.Count, ($found -join ', ')) `
+        -Title ("Listening ports total: {0} | Notable: {1}" -f $listeners.Count, ($found -join ', ')) `
         -Recommendation 'Check the complete port list in raw data (Listening_Ports.txt) for unneeded services.' | Out-Null
 
     # Ungewoehnliche Ports (sehr breit offene Listener)
@@ -181,7 +181,7 @@ function Test-ListeningPorts {
     if ($open.Count -gt 30) {
         Add-Finding -Category 'Network' -Id 'NET-PORT-002' -Severity 'LOW' `
             -Title ("Viele Listener auf allen Schnittstellen (0.0.0.0): {0}" -f $open.Count) `
-            -Recommendation 'Dienste auf notwendige Schnittstellen begrenzen und ungenutzte Dienste deaktivieren.' | Out-Null
+            -Recommendation 'Limit services to required interfaces and disable unused services.' | Out-Null
     }
 }
 
@@ -194,9 +194,9 @@ function Test-ProxySettings {
     $detail = "WinHTTP: {0} | IE-Proxy (Benutzer): {1} (aktiv: {2})" -f (Trunc $winhttp.Output 200), $ieProxy, $ieEnable
     if ($winhttp.Output -match 'Proxyserver\s*:\s*(\S+)' -or $ieEnable -eq 1) {
         Add-Finding -Category 'Network' -Id 'NET-PROXY-001' -Severity 'INFO' `
-            -Title 'Proxyserver ist konfiguriert' `
+            -Title 'Proxy server is configured' `
             -Evidence (Trunc $detail 500) `
-            -Recommendation 'Proxy-Einstellungen dokumentieren - falsche Proxies blockieren Windows Update/SAP-Downloads.' | Out-Null
+            -Recommendation 'Document proxy settings - wrong proxies block Windows Update/SAP downloads.' | Out-Null
     } else {
         Add-Finding -Category 'Network' -Id 'NET-PROXY-001' -Severity 'OK' -Title 'Kein Proxy konfiguriert (direkter Zugriff)' | Out-Null
     }
@@ -207,7 +207,7 @@ function Test-TcpSettings {
     Save-Raw -Name 'TCP_GlobalSettings' -Content $r.Output -SubDir 'Commands' | Out-Null
     if ($r.Output -match 'Empfangsfenster-Autotuning.*Deaktiviert|Receive Window Auto-Tuning.*Disabled') {
         Add-Finding -Category 'Network' -Id 'NET-TCP-001' -Severity 'LOW' `
-            -Title 'TCP Receive Window Auto-Tuning ist deaktiviert' `
+            -Title 'TCP receive window auto-tuning is disabled' `
             -Recommendation 'Auto-Tuning aktivieren (netsh int tcp set global autotuninglevel=normal) - bessere Durchsatzwerte.' `
             -FixCommands @('netsh.exe int tcp set global autotuninglevel=normal') | Out-Null
     } else {
@@ -223,7 +223,7 @@ function Test-TcpSettings {
 }
 
 function Test-Connectivity {
-    # Grundlegende Erreichbarkeit (nur INFO, keine harte Bewertung)
+    # Grundlegende Connectivity (nur INFO, keine harte Bewertung)
     $results = @()
     foreach ($target in @('1.1.1.1', '8.8.8.8')) {
         $r = Invoke-Native -FilePath 'ping.exe' -Arguments @('-n','2','-w','2000', $target) -TimeoutSec 15
@@ -242,17 +242,17 @@ function Test-Connectivity {
             -Recommendation 'Required for internet updates/licenses: check gateway, DNS forwarder, firewall/proxy. Ignore on air-gapped systems.' | Out-Null
     } else {
         Add-Finding -Category 'Network' -Id 'NET-CON-001' -Severity 'OK' `
-            -Title 'Externe Erreichbarkeit OK' `
+            -Title 'External reachability OK' `
             -Evidence ($results -join ' | ') | Out-Null
     }
 }
 
 function Invoke-NetworkChecks {
-    Invoke-Check -Category 'Network' -Name 'Networkkonfiguration & DNS' -Script { Test-NetworkConfig }
-    Invoke-Check -Category 'Network' -Name 'Windows-Firewall' -Script { Test-Firewall }
-    Invoke-Check -Category 'Network' -Name 'SMB-Einstellungen' -Script { Test-SmbSettings }
-    Invoke-Check -Category 'Network' -Name 'Lauschende Ports' -Script { Test-ListeningPorts }
-    Invoke-Check -Category 'Network' -Name 'Proxy-Einstellungen' -Script { Test-ProxySettings }
-    Invoke-Check -Category 'Network' -Name 'TCP-Einstellungen' -Script { Test-TcpSettings }
-    Invoke-Check -Category 'Network' -Name 'Erreichbarkeit' -Script { Test-Connectivity }
+    Invoke-Check -Category 'Network' -Name 'Network Configuration & DNS' -Script { Test-NetworkConfig }
+    Invoke-Check -Category 'Network' -Name 'Windows Firewall' -Script { Test-Firewall }
+    Invoke-Check -Category 'Network' -Name 'SMB Settings' -Script { Test-SmbSettings }
+    Invoke-Check -Category 'Network' -Name 'Listening Ports' -Script { Test-ListeningPorts }
+    Invoke-Check -Category 'Network' -Name 'Proxy Settings' -Script { Test-ProxySettings }
+    Invoke-Check -Category 'Network' -Name 'TCP Settings' -Script { Test-TcpSettings }
+    Invoke-Check -Category 'Network' -Name 'Connectivity' -Script { Test-Connectivity }
 }

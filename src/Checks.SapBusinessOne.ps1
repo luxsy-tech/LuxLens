@@ -119,7 +119,7 @@ function Test-SapProducts {
     if ($old.Count -gt 0) {
         Add-Finding -Category 'SAP' -Id 'SAP-PROD-002' -Severity 'MEDIUM' `
             -Title ("Alte SAP Business One Version(en) installiert: {0}" -f (($old | ForEach-Object { $_.Name + ' ' + $_.Version }) -join ', ')) `
-            -Recommendation 'SAP Business One auf eine aktuelle Version/Plattform aktualisieren (Support-Ende beachten).' | Out-Null
+            -Recommendation 'Update SAP Business One to a current version/platform (mind the end of support).' | Out-Null
     }
 }
 
@@ -297,7 +297,7 @@ function Test-SapEventLogs {
                 Add-Finding -Category 'SAP' -Id ("SAP-EVT-{0}" -f ($l.LogName -replace '\W','_')) -Severity 'MEDIUM' `
                     -Title ("SAP-Ereignisprotokoll '{0}': {1} Fehler/Warnungen" -f $l.LogName, $evts.Count) `
                     -Detail (Trunc $detail 800) `
-                    -Recommendation 'Ereignisse analysieren und mit SAP-Logdateien abgleichen.' | Out-Null
+                    -Recommendation 'Analyze the events and correlate them with SAP log files.' | Out-Null
             }
         } catch { }
     }
@@ -332,7 +332,7 @@ function Test-SapDiskSpace {
             if ($freeGB -lt 10) {
                 Add-Finding -Category 'SAP' -Id ("SAP-DISK-{0}" -f ($d -replace ':','')) -Severity 'HIGH' `
                     -Title ("SAP-Laufwerk {0}: nur {1} GB frei" -f $d, $freeGB) `
-                    -Recommendation 'Platz freigeben - SAP-Logs, Transaktionsprotokolle und Backups fuellen sonst das Laufwerk.' | Out-Null
+                    -Recommendation 'Free up space - otherwise SAP logs, transaction logs and backups will fill the drive.' | Out-Null
             } else {
                 Add-Finding -Category 'SAP' -Id ("SAP-DISK-{0}" -f ($d -replace ':','')) -Severity 'OK' `
                     -Title ("SAP-Laufwerk {0}: {1} GB frei von {2} GB" -f $d, $freeGB, $usedGB) | Out-Null
@@ -342,7 +342,7 @@ function Test-SapDiskSpace {
 }
 
 function Invoke-SapChecks {
-    Invoke-Check -Category 'SAP' -Name 'SAP-Umgebung erkennen' -Script {
+    Invoke-Check -Category 'SAP' -Name 'Detect SAP Environment' -Script {
         $e = Get-SapEnvironment
         if (-not $e.Detected) {
             Add-Finding -Category 'SAP' -Id 'SAP-DETECT' -Severity 'SKIPPED' `
@@ -355,11 +355,11 @@ function Invoke-SapChecks {
         }
     }
     if ($script:CtxSapDetected) {
-        Invoke-Check -Category 'SAP' -Name 'SAP-Produkte & Versionen' -Script { Test-SapProducts }
-        Invoke-Check -Category 'SAP' -Name 'SAP-Dienste' -Script { Test-SapServices }
+        Invoke-Check -Category 'SAP' -Name 'SAP Products & Versions' -Script { Test-SapProducts }
+        Invoke-Check -Category 'SAP' -Name 'SAP Services' -Script { Test-SapServices }
         Invoke-Check -Category 'SAP' -Name 'SAP-Ports (Service Layer/B1i)' -Script { Test-SapPorts }
-        Invoke-Check -Category 'SAP' -Name 'SAP-Logdateien analysieren' -Script { Test-SapLogs }
-        Invoke-Check -Category 'SAP' -Name 'SAP-Ereignisprotokolle & Prozesse' -Script { Test-SapEventLogs }
-        Invoke-Check -Category 'SAP' -Name 'SAP-Laufwerksplatz' -Script { Test-SapDiskSpace }
+        Invoke-Check -Category 'SAP' -Name 'Analyze SAP Log Files' -Script { Test-SapLogs }
+        Invoke-Check -Category 'SAP' -Name 'SAP Event Logs & Processes' -Script { Test-SapEventLogs }
+        Invoke-Check -Category 'SAP' -Name 'SAP Drive Space' -Script { Test-SapDiskSpace }
     }
 }

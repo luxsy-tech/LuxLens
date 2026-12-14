@@ -26,13 +26,13 @@ function Test-Defender {
         $sigAge = $mp.AntivirusSignatureAge
         if (-not $mp.RealTimeProtectionEnabled) {
             Add-Finding -Category 'Security' -Id 'SEC-DEF-001' -Severity 'HIGH' `
-                -Title 'Windows Defender Echtzeitschutz ist DEAKTIVIERT' `
+                -Title 'Windows Defender real-time protection is DISABLED' `
                 -Detail ("AMServiceEnabled: {0} | AntivirusEnabled: {1}" -f $mp.AMServiceEnabled, $mp.AntivirusEnabled) `
-                -Recommendation 'Echtzeitschutz aktivieren oder nachweisen, dass eine andere AV-Loesung aktiv ist.' `
+                -Recommendation 'Enable real-time protection or prove that another AV solution is active.' `
                 -FixCommands @('Set-MpPreference -DisableRealtimeMonitoring $false') | Out-Null
         } else {
             Add-Finding -Category 'Security' -Id 'SEC-DEF-001' -Severity 'OK' `
-                -Title 'Windows Defender Echtzeitschutz aktiv' | Out-Null
+                -Title 'Windows Defender real-time protection active' | Out-Null
         }
 
         if ($sigAge -gt 7) {
@@ -70,9 +70,9 @@ function Test-Uac {
     $consent = Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'ConsentPromptBehaviorAdmin' 5
     if ($enableLua -ne 1) {
         Add-Finding -Category 'Security' -Id 'SEC-UAC-001' -Severity 'HIGH' `
-            -Title 'Benutzerkontensteuerung (UAC) ist DEAKTIVIERT' `
+            -Title 'User Account Control (UAC) is DISABLED' `
             -Detail ("EnableLUA = {0}" -f $enableLUA) `
-            -Recommendation 'UAC aktivieren - ohne UAC arbeiten alle Prozesse mit erhoehten Rechten (massives Risiko).' `
+            -Recommendation 'Enable UAC - without UAC all processes run elevated (massive risk).' `
             -FixCommands @("Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -Value 1") | Out-Null
     } elseif ($consent -eq 0) {
         Add-Finding -Category 'Security' -Id 'SEC-UAC-001' -Severity 'MEDIUM' `
@@ -146,7 +146,7 @@ function Test-GuestAndUsers {
     if ($neverExpire.Count -gt 0) {
         Add-Finding -Category 'Security' -Id 'SEC-USER-PW' -Severity 'LOW' `
             -Title ("Lokale Benutzer mit nie ablaufendem Passwort: {0}" -f (($neverExpire | ForEach-Object { $_.Name }) -join ', ')) `
-            -Recommendation 'Passwortablauf erzwingen oder Dienstkonten dokumentieren.' | Out-Null
+            -Recommendation 'Enforce password expiry or document the service accounts.' | Out-Null
     }
 }
 
@@ -166,18 +166,18 @@ function Test-LSassAndCredentialProtection {
     $wdigest = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest' 'UseLogonCredential' 0
     if ($wdigest -eq 1) {
         Add-Finding -Category 'Security' -Id 'SEC-WDIGEST' -Severity 'CRITICAL' `
-            -Title 'WDigest speichert Klartext-Passwoerter im Speicher (UseLogonCredential = 1)' `
+            -Title 'WDigest stores cleartext passwords in memory (UseLogonCredential = 1)' `
             -Recommendation 'Set to 0 IMMEDIATELY - otherwise passwords can be read from RAM.' `
             -FixCommands @("Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest' -Name UseLogonCredential -Value 0") | Out-Null
     } else {
         Add-Finding -Category 'Security' -Id 'SEC-WDIGEST' -Severity 'OK' `
-            -Title 'WDigest-Klartextpasswoerter deaktiviert' | Out-Null
+            -Title 'WDigest cleartext passwords disabled' | Out-Null
     }
 
     $llmnr = Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'EnableMulticast' $null
     if ($null -eq $llmnr -or $llmnr -eq 1) {
         Add-Finding -Category 'Security' -Id 'SEC-LLMNR' -Severity 'LOW' `
-            -Title 'LLMNR/NetBIOS-Multicast aktiv (Standard)' `
+            -Title 'LLMNR/NetBIOS multicast active (default)' `
             -Recommendation 'Disable LLMNR (EnableMulticast=0) - attack vector for spoofing/relay.' `
             -FixCommands @("New-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' -Name EnableMulticast -Value 0 -PropertyType DWord -Force") | Out-Null
     } else {
@@ -230,8 +230,8 @@ function Test-Certificates {
                 } elseif ($days -lt 30) {
                     Add-Finding -Category 'Security' -Id ("CERT-SOON-{0}" -f $c.Thumbprint.Substring(0, 8)) -Severity 'MEDIUM' `
                         -Title ("Certificate expires in {0} days: {1}" -f $days, $c.Subject) `
-                        -Evidence ("Speicher: {0} | Gueltig bis: {1}" -f $store, $c.NotAfter.ToString('yyyy-MM-dd')) `
-                        -Recommendation 'Zertifikat rechtzeitig erneuern und automatische Erneuerung einrichten.' | Out-Null
+                        -Evidence ("Speicher: {0} | Valid until: {1}" -f $store, $c.NotAfter.ToString('yyyy-MM-dd')) `
+                        -Recommendation 'Renew the certificate in time and set up automatic renewal.' | Out-Null
                 }
             }
         } catch { }
@@ -248,7 +248,7 @@ function Test-Certificates {
 
 function Invoke-SecurityChecks {
     Invoke-Check -Category 'Security' -Name 'Windows Defender / Virenschutz' -Script { Test-Defender }
-    Invoke-Check -Category 'Security' -Name 'Benutzerkontensteuerung (UAC)' -Script { Test-Uac }
+    Invoke-Check -Category 'Security' -Name 'User Account Control (UAC)' -Script { Test-Uac }
     Invoke-Check -Category 'Security' -Name 'Lokale Administratoren' -Script { Test-LocalAdmins }
     Invoke-Check -Category 'Security' -Name 'Gastkonto & Benutzerkonten' -Script { Test-GuestAndUsers }
     Invoke-Check -Category 'Security' -Name 'LSASS & Zugangsdatenschutz' -Script { Test-LSassAndCredentialProtection }

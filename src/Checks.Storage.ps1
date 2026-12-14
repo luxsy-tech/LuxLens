@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  LuxLens - Checks.Storage.ps1
-#  Volumes, Datentraeger-Gesundheit, NTFS, VSS, Backup, BitLocker
+#  Volumes, Disk Health, NTFS, VSS, Backup, BitLocker
 # ============================================================================
 
 function Test-VolumeHealth {
@@ -51,7 +51,7 @@ function Test-DiskHealth {
                 Add-Finding -Category 'Storage' -Id 'STO-PD-001' -Severity 'CRITICAL' `
                     -Title ("Physical Disks mit Fehlerstatus: {0}" -f $bad.Count) `
                     -Evidence (Trunc ($pdRows -join ' | ') 600) `
-                    -Recommendation 'Datentraeger ersetzen (SMART meldet Fehler), Backups verifizieren.' | Out-Null
+                    -Recommendation 'Replace the disk (SMART reports errors), verify backups.' | Out-Null
             } else {
                 Add-Finding -Category 'Storage' -Id 'STO-PD-001' -Severity 'OK' `
                     -Title ("Physical Disks gesund: {0}" -f $pd.Count) | Out-Null
@@ -73,7 +73,7 @@ function Test-NtfsDirty {
             Add-Finding -Category 'Storage' -Id ("STO-NTFS-{0}" -f ($d -replace ':','')) -Severity 'HIGH' `
                 -Title ("Volume {0}: NTFS Dirty-Bit gesetzt (unkontrollierter Abbruch)" -f $d) `
                 -Detail $t.Trim() `
-                -Recommendation 'Beim naechsten Start fuehrt Windows chkdsk aus. Vorher Backup, dann Neustart planen.' `
+                -Recommendation 'Windows will run chkdsk at the next start. Back up first, then schedule a restart.' `
                 -FixCommands @(("chkdsk.exe {0} /f" -f $d)) | Out-Null
         } else {
             $clean += $d
@@ -81,7 +81,7 @@ function Test-NtfsDirty {
     }
     if ($clean.Count -gt 0) {
         Add-Finding -Category 'Storage' -Id 'STO-NTFS-000' -Severity 'OK' `
-            -Title ("NTFS-Zustand sauber (kein Dirty-Bit): {0}" -f ($clean -join ', ')) | Out-Null
+            -Title ("NTFS State sauber (kein Dirty-Bit): {0}" -f ($clean -join ', ')) | Out-Null
     }
 }
 
@@ -178,22 +178,22 @@ function Test-BitLocker {
         Add-Finding -Category 'Storage' -Id 'STO-BL-001' -Severity 'MEDIUM' `
             -Title ("BitLocker: {0} Volume(s) ohne Schutz" -f $suspended.Count) `
             -Evidence (Trunc ($suspended -join ' | ') 500) `
-            -Recommendation 'BitLocker-Schutz aktivieren oder bewusst deaktivieren (Richtlinie dokumentieren).' | Out-Null
+            -Recommendation 'Enable BitLocker protection or deliberately disable it (document the policy).' | Out-Null
     } elseif ($encrypted.Count -gt 0) {
         Add-Finding -Category 'Storage' -Id 'STO-BL-001' -Severity 'OK' `
             -Title ("BitLocker aktiv auf {0} Volume(s)" -f $encrypted.Count) | Out-Null
     } else {
         Add-Finding -Category 'Storage' -Id 'STO-BL-001' -Severity 'INFO' `
             -Title 'BitLocker not configured (volumes unencrypted)' `
-            -Recommendation 'Verschluesselung je nach Sicherheitsanforderung aktivieren; Recovery-Key sicher hinterlegen.' | Out-Null
+            -Recommendation 'Enable encryption according to security requirements; store the recovery key securely.' | Out-Null
     }
 }
 
 function Invoke-StorageChecks {
-    Invoke-Check -Category 'Storage' -Name 'Volume-Gesundheit' -Script { Test-VolumeHealth }
-    Invoke-Check -Category 'Storage' -Name 'Datentraeger-Gesundheit' -Script { Test-DiskHealth }
-    Invoke-Check -Category 'Storage' -Name 'NTFS-Zustand' -Script { Test-NtfsDirty }
-    Invoke-Check -Category 'Storage' -Name 'Schattenkopien & VSS-Writer' -Script { Test-ShadowCopies }
-    Invoke-Check -Category 'Storage' -Name 'Backup-Status' -Script { Test-Backup }
+    Invoke-Check -Category 'Storage' -Name 'Volume Health' -Script { Test-VolumeHealth }
+    Invoke-Check -Category 'Storage' -Name 'Disk Health' -Script { Test-DiskHealth }
+    Invoke-Check -Category 'Storage' -Name 'NTFS State' -Script { Test-NtfsDirty }
+    Invoke-Check -Category 'Storage' -Name 'Shadow Copies & VSS Writers' -Script { Test-ShadowCopies }
+    Invoke-Check -Category 'Storage' -Name 'Backup Status' -Script { Test-Backup }
     Invoke-Check -Category 'Storage' -Name 'BitLocker' -Script { Test-BitLocker }
 }

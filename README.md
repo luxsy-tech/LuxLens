@@ -11,15 +11,21 @@ Dark theme with purple accents – part of the Lux family (Luxbox, LuxPic).
 | Area | Content |
 |---|---|
 | **Analysis** | Active Directory/DC, SAP Business One, RDP/RDS, SQL Server, Windows standard (updates, event logs, network, storage, security, services, scheduled tasks) |
+| **Deep Scan** *(optional)* | Hardware health (WHEA/BIOS/TPM), NTLM/TLS hardening, system timeline, latency & packet loss, SMB/TCP statistics, disk latency & SSD wear, SQL wait types/indexes/tempdb, SAP log patterns & license messages, AD replication & hygiene, RDS profiles/printing, backup evidence |
 | **Problem detection** | Automatic rating CRITICAL → OK, with evidence and ready-to-run repair commands per problem |
 | **Repair & Maintenance** | SFC, DISM, chkdsk, Windows Update reset, DNS/Winsock, time/domain, SMB/RDP hardening |
-| **Performance** | Power plan, visual effects, processor scheduling, services and more – with automatic **backup/restore** before every change |
+| **Performance** | Live utilization monitor (CPU/RAM/disk/network), quick wins (SSD/TRIM, NTFS tweaks, unnecessary services/tasks, power fine-tuning, session tuning), power plan/visual effects/scheduling/pagefile/hibernation – all with automatic **backup/restore**, plus **one-click server profiles** (File Server, RDS Host, SQL Server, SAP Host, Domain Controller) |
 | **Output** | AI-ready report plus complete raw data collection (`RawExports\`) |
 
 ## Usage
 
 **Double-click `LuxLens.exe`** (requests administrator rights). In the **Analysis** tab choose
-the areas and hit **„Start Analysis"** – findings stream live into the window.
+the areas and hit **„Start Analysis"** – findings stream live into the window. Optionally enable
+**„Deep Scan (extended analyses)"** for the in-depth checks (takes longer but finds much more).
+
+The **Performance** tab shows a live utilization monitor and optimizes the system: quick wins,
+role-based setting profiles and fine-tuning – every change is backed up automatically and can
+be restored with one click.
 
 ## Handing the logs to an AI
 

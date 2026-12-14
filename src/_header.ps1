@@ -61,6 +61,7 @@ param(
     [switch]$Quick,
     [switch]$Zip,
     [switch]$NoOpen,
+    [switch]$Deep,
 
     # Interne Parameter (Live-Datenuebergabe an die grafische Oberflaeche)
     [string]$LiveLogPath,

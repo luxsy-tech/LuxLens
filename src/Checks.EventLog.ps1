@@ -63,13 +63,13 @@ function Test-ApplicationCrashes {
     # SAP-spezifische Abstuerze erkennen
     $sapHits = @($groups | Where-Object { $_.SampleMessage -match 'SAP|Business One|B1i|Sbo|DI API|DI Server|ServiceLayer' })
     Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-001' -Severity 'MEDIUM' `
-        -Title ("Anwendungsabstuerze: {0} Ereignisgruppen" -f @($groups).Count) `
+        -Title ("Application Crashes: {0} Ereignisgruppen" -f @($groups).Count) `
         -Detail (Trunc $detail 900) `
-        -Recommendation 'Betroffene Anwendungen aktualisieren/neu installieren; bei wiederholten Abstuerzen Dumps aus %LOCALAPPDATA%\CrashDumps sichern.' | Out-Null
+        -Recommendation 'Update/reinstall the affected applications; on repeated crashes save dumps from %LOCALAPPDATA%\CrashDumps.' | Out-Null
 
     if ($sapHits.Count -gt 0) {
         Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-SAP' -Severity 'HIGH' `
-            -Title ("SAP-bezogene Anwendungsabstuerze: {0}" -f $sapHits.Count) `
+            -Title ("SAP-bezogene Application Crashes: {0}" -f $sapHits.Count) `
             -Detail (Trunc (($sapHits | ForEach-Object { $_.SampleMessage }) -join ' | ') 800) `
             -Recommendation 'Check SAP Business One clients/add-ons, verify add-on compatibility with the B1 version.' | Out-Null
     }
@@ -105,7 +105,7 @@ function Test-RebootHistory {
         Add-Finding -Category 'EventLog' -Id 'EVT-BOOT-001' -Severity 'HIGH' `
             -Title ("Unerwartete Neustarts/Abstuerze: {0} Ereignisgruppen" -f $unexpected.Count) `
             -Detail ("ID 41 = Stromausfall/Reset, 6008 = unerwartetes Herunterfahren, 1001 = BugCheck. {0}" -f $detail) `
-            -Recommendation 'Ursache klaeren: Hardware/USV, Treiber, Bluescreen-Dumps analysieren.' | Out-Null
+            -Recommendation 'Clarify the cause: analyze hardware/UPS, drivers, bluescreen dumps.' | Out-Null
     } else {
         Add-Finding -Category 'EventLog' -Id 'EVT-BOOT-001' -Severity 'INFO' `
             -Title ("Neustarthistorie: {0}" -f $detail) | Out-Null
@@ -115,7 +115,7 @@ function Test-RebootHistory {
 function Test-SecurityLog {
     if (-not (Test-IsAdmin)) {
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-000' -Severity 'SKIPPED' `
-            -Title 'Security-Protokoll nur mit Administratorrechten auswertbar' | Out-Null
+            -Title 'Security log can only be evaluated with administrator rights' | Out-Null
         return
     }
 
@@ -195,7 +195,7 @@ function Test-AdEventLogs {
         Add-Finding -Category 'EventLog' -Id ($l.Prefix + '-001') -Severity $sev `
             -Title ("{0}: {1} Fehler/Warnungen" -f $l.Name, $evts.Count) `
             -Detail (Trunc $detail 900) `
-            -Recommendation 'Details und Reparaturhinweise siehe Detail; bei DFS-R (4012/2213) besondere Vorsicht - Replikation manuell fortsetzen.' | Out-Null
+            -Recommendation 'See details for repair hints; be careful with DFS-R (4012/2213) - resume replication manually.' | Out-Null
     }
 }
 
@@ -204,19 +204,19 @@ function Test-WindowsPowerShellLog {
     if (@($groups).Count -gt 0) {
         $detail = ($groups | ForEach-Object { "ID {0}: {1}x - {2}" -f $_.Id, $_.Count, $_.SampleMessage }) -join "`n"
         Add-Finding -Category 'EventLog' -Id 'EVT-PS-001' -Severity 'LOW' `
-            -Title ("PowerShell-Protokoll: {0} Fehler/Warnungen" -f (($groups | Measure-Object -Property Count -Sum).Sum)) `
+            -Title ("PowerShell Log: {0} Fehler/Warnungen" -f (($groups | Measure-Object -Property Count -Sum).Sum)) `
             -Detail (Trunc $detail 700) `
-            -Recommendation 'Fehlschlagende Skripte/Aufgaben identifizieren (oft geplante Aufgaben mit Fehlern).' | Out-Null
+            -Recommendation 'Identify failing scripts/tasks (often scheduled tasks with errors).' | Out-Null
     }
 }
 
 function Invoke-EventLogChecks {
-    Invoke-Check -Category 'EventLog' -Name 'Ereignisprotokoll System' -Script { Test-EventLogHealth -LogName 'System' -Category 'EventLog' -Prefix 'EVT-SYS' }
-    Invoke-Check -Category 'EventLog' -Name 'Ereignisprotokoll Application' -Script { Test-EventLogHealth -LogName 'Application' -Category 'EventLog' -Prefix 'EVT-APP' }
+    Invoke-Check -Category 'EventLog' -Name 'Event Log: System' -Script { Test-EventLogHealth -LogName 'System' -Category 'EventLog' -Prefix 'EVT-SYS' }
+    Invoke-Check -Category 'EventLog' -Name 'Event Log: Application' -Script { Test-EventLogHealth -LogName 'Application' -Category 'EventLog' -Prefix 'EVT-APP' }
     Invoke-Check -Category 'EventLog' -Name 'Restart / Crash History' -Script { Test-RebootHistory }
-    Invoke-Check -Category 'EventLog' -Name 'Anwendungsabstuerze' -Script { Test-ApplicationCrashes }
-    Invoke-Check -Category 'EventLog' -Name 'Dienst-Ereignisse' -Script { Test-ServiceCrashEvents }
-    Invoke-Check -Category 'EventLog' -Name 'Security-Protokoll' -Script { Test-SecurityLog }
-    Invoke-Check -Category 'EventLog' -Name 'AD/DNS/DFS-R Ereignisprotokolle' -Script { Test-AdEventLogs }
-    Invoke-Check -Category 'EventLog' -Name 'PowerShell-Protokoll' -Script { Test-WindowsPowerShellLog }
+    Invoke-Check -Category 'EventLog' -Name 'Application Crashes' -Script { Test-ApplicationCrashes }
+    Invoke-Check -Category 'EventLog' -Name 'Service Events' -Script { Test-ServiceCrashEvents }
+    Invoke-Check -Category 'EventLog' -Name 'Security Log' -Script { Test-SecurityLog }
+    Invoke-Check -Category 'EventLog' -Name 'AD/DNS/DFS-R Event Logs' -Script { Test-AdEventLogs }
+    Invoke-Check -Category 'EventLog' -Name 'PowerShell Log' -Script { Test-WindowsPowerShellLog }
 }

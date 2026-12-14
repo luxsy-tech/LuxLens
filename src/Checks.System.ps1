@@ -288,7 +288,7 @@ function Test-WindowsActivation {
             Add-Finding -Category 'System' -Id 'SYS-ACT-001' -Severity 'SKIPPED' -Title 'Windows activation: product information not found' | Out-Null
             return
         }
-        $statusMap = @{ '0'='Not licensed'; '1'='Licensed'; '2'='OOB-Graezeit'; '3'='OOT (Timebased)'; '4'='Not genuine'; '5'='Benachrichtigung'; '6'='Erweiterte Graezeit' }
+        $statusMap = @{ '0'='Not licensed'; '1'='Licensed'; '2'='OOB grace period'; '3'='OOT (Timebased)'; '4'='Not genuine'; '5'='Notification'; '6'='Extended grace period' }
         $st = [string]$prod.LicenseStatus
         $stName = $statusMap[$st]
         if (-not $stName) { $stName = $st }
@@ -493,7 +493,7 @@ function Test-Iis {
                     if ($cert -and $cert.NotAfter -lt (Get-Date).AddDays(30)) {
                         Add-Finding -Category 'System' -Id 'SYS-IIS-CERT' -Severity 'HIGH' `
                             -Title ("IIS HTTPS certificate expires in {0} days: {1}" -f [int]((New-TimeSpan -Start (Get-Date) -End $cert.NotAfter).Days), $cert.Subject) `
-                            -Evidence ("Thumbprint: {0} | Gueltig bis: {1}" -f $cert.Thumbprint, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                            -Evidence ("Thumbprint: {0} | Valid until: {1}" -f $cert.Thumbprint, $cert.NotAfter.ToString('yyyy-MM-dd')) `
                             -Recommendation 'Renew the certificate and update the binding before HTTPS connections are rejected.' | Out-Null
                     }
                 }
@@ -505,18 +505,18 @@ function Test-Iis {
 }
 
 function Invoke-SystemChecks {
-    Invoke-Check -Category 'System' -Name 'Betriebssystem & Uptime' -Script { Test-OsUptime }
+    Invoke-Check -Category 'System' -Name 'Operating System & Uptime' -Script { Test-OsUptime }
     Invoke-Check -Category 'System' -Name 'Pending Restart' -Script { Test-PendingReboot }
     Invoke-Check -Category 'System' -Name 'Windows Update' -Script { Test-WindowsUpdate }
-    Invoke-Check -Category 'System' -Name 'Datentraeger-Freiplatz' -Script { Test-DiskSpace }
-    Invoke-Check -Category 'System' -Name 'Auslagerungsdatei' -Script { Test-Pagefile }
-    Invoke-Check -Category 'System' -Name 'Arbeitsspeicher' -Script { Test-Memory }
-    Invoke-Check -Category 'System' -Name 'Energiesparplan' -Script { Test-PowerPlan }
-    Invoke-Check -Category 'System' -Name 'Zeitsynchronisation' -Script { Test-TimeSync }
-    Invoke-Check -Category 'System' -Name 'Windows-Aktivierung' -Script { Test-WindowsActivation }
-    Invoke-Check -Category 'System' -Name 'Rollen & Features' -Script { Test-RolesAndFeatures }
+    Invoke-Check -Category 'System' -Name 'Disk Space' -Script { Test-DiskSpace }
+    Invoke-Check -Category 'System' -Name 'Virtual Memory (Pagefile)' -Script { Test-Pagefile }
+    Invoke-Check -Category 'System' -Name 'Memory' -Script { Test-Memory }
+    Invoke-Check -Category 'System' -Name 'Power Plan' -Script { Test-PowerPlan }
+    Invoke-Check -Category 'System' -Name 'Time Synchronization' -Script { Test-TimeSync }
+    Invoke-Check -Category 'System' -Name 'Windows Activation' -Script { Test-WindowsActivation }
+    Invoke-Check -Category 'System' -Name 'Roles & Features' -Script { Test-RolesAndFeatures }
     Invoke-Check -Category 'System' -Name 'NET Framework' -Script { Test-DotNet }
     Invoke-Check -Category 'System' -Name 'Crash Memory Dumps' -Script { Test-CrashDumps }
-    Invoke-Check -Category 'System' -Name 'Umgebung (PATH/Temp)' -Script { Test-Environment }
+    Invoke-Check -Category 'System' -Name 'Environment (PATH/Temp)' -Script { Test-Environment }
     Invoke-Check -Category 'System' -Name 'IIS / Webserver' -Script { Test-Iis }
 }

@@ -26,8 +26,8 @@ function Get-PerformanceState {
     $state['Processor Scheduling'] = switch ([int]$wps) {
         38 { 'Programs bevorzugt' }
         24 { 'Backgrounddienste bevorzugt' }
-        2  { 'Windows-Standard' }
-        default { ("Unbekannt (Wert {0})" -f $wps) }
+        2  { 'Windows default' }
+        default { ("Unknown (value {0})" -f $wps) }
     }
 
     # --- Virtual Memory (Pagefile) ---
@@ -35,17 +35,17 @@ function Get-PerformanceState {
         $auto = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).AutomaticManagedPagefile
         $state['Virtual Memory (Pagefile)'] = if ($auto) { 'Automatic verwaltet' } else { 'Manual konfiguriert' }
     } catch {
-        $state['Virtual Memory (Pagefile)'] = 'unbekannt'
+        $state['Virtual Memory (Pagefile)'] = 'unknown'
     }
 
-    # --- Ruhezustand ---
+    # --- Hibernation ---
     $hiberEnabled = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled' 1
     $hiberFile = Test-Path -Path (Join-Path $env:SystemRoot 'hiberfil.sys')
-    $state['Ruhezustand'] = if ($hiberEnabled -eq 1 -and $hiberFile) { 'Aktiv' } else { 'Deaktiviert' }
+    $state['Hibernation'] = if ($hiberEnabled -eq 1 -and $hiberFile) { 'Active' } else { 'Disabled' }
 
     # --- Quickstart ---
     $fast = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1
-    $state['Fast Startup'] = if ($fast -eq 1 -and $hiberEnabled -eq 1) { 'Aktiv' } else { 'Deaktiviert' }
+    $state['Fast Startup'] = if ($fast -eq 1 -and $hiberEnabled -eq 1) { 'Active' } else { 'Disabled' }
 
     # --- Dienste ---
     foreach ($svcName in @('SysMain', 'WSearch')) {
@@ -54,7 +54,7 @@ function Get-PerformanceState {
         if ($svc) {
             $state[$label] = ("{0} (Start: {1})" -f $svc.Status, $svc.StartType)
         } else {
-            $state[$label] = 'nicht installiert'
+            $state[$label] = 'not installed'
         }
     }
 
@@ -63,7 +63,7 @@ function Get-PerformanceState {
     if ($tcp.Output -match '(?i)(empfangsfenster|auto[- ]?tuning|abstimmungsgrad)[^:]*:\s*(\S+)') {
         $state['TCP Auto-Tuning'] = $Matches[2]
     } else {
-        $state['TCP Auto-Tuning'] = 'unbekannt'
+        $state['TCP Auto-Tuning'] = 'unknown'
     }
 
     return $state
@@ -121,7 +121,7 @@ function Set-PerformanceVisualFx {
         Set-PerfRegValue -Path $adv -Name IconsOnly -Value 0
         Set-PerfRegValue -Path $wm -Name MinAnimate -Value 1 -Type String
         Set-PerfRegValue -Path $dw -Name EnableAeroPeek -Value 1
-        return 'Visual Effects auf Standard ("beste Erscheinung") gesetzt.'
+        return 'Visual effects set to standard (best appearance).'
     }
 }
 
@@ -137,7 +137,7 @@ function Set-PerformancePagefile {
     param([ValidateSet('On', 'Off')][string]$Mode)
     $cs = Get-CimInstance Win32_ComputerSystem
     Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = ($Mode -eq 'On') }
-    return ("Virtual Memory (Pagefile) wird jetzt {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'automatisch verwaltet' } else { 'manuell verwaltet' }))
+    return ("Virtual Memory (Pagefile) wird jetzt {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'managed automatically' } else { 'manual verwaltet' }))
 }
 
 function Set-PerformanceHibernation {
@@ -145,9 +145,9 @@ function Set-PerformanceHibernation {
     $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/hibernate', $Mode.ToLower()) -TimeoutSec 30
     if ($r.ExitCode -ne 0) { throw ("powercfg /hibernate schlug fehl: {0}" -f (Trunc ($r.Output + $r.Error) 200)) }
     if ($Mode -eq 'Off') {
-        return 'Ruhezustand deaktiviert (hiberfil.sys wird entfernt - spart oft mehrere GB). Quickstart ist damit ebenfalls deaktiviert.'
+        return 'Hibernation disabled (hiberfil.sys is removed - often frees several GB). Fast startup is disabled as well.'
     }
-    return 'Ruhezustand aktiviert (Quickstart kann wieder genutzt werden).'
+    return 'Hibernation enabled (fast startup can be used again).'
 }
 
 function Set-PerformanceFastStartup {
@@ -170,14 +170,14 @@ function Set-PerformanceService {
     } else {
         Stop-Service -Name $Service -Force
         Set-Service -Name $Service -StartupType Manual
-        return ("Dienst {0} gestoppt (manueller Start)." -f $Service)
+        return ("Dienst {0} gestoppt (manualer Start)." -f $Service)
     }
 }
 
 function Set-PerformanceTcpTuning {
     $r = Invoke-Native -FilePath 'netsh.exe' -Arguments @('int', 'tcp', 'set', 'global', 'autotuninglevel=normal') -TimeoutSec 20
     if ($r.ExitCode -ne 0) { throw ("netsh schlug fehl: {0}" -f (Trunc ($r.Output + $r.Error) 200)) }
-    return 'TCP Receive Window Auto-Tuning auf "normal" gesetzt.'
+    return 'TCP receive window auto-tuning set to "normal".'
 }
 
 function Set-PerformanceRecommended {
@@ -200,7 +200,7 @@ function Get-PerformanceRawValues {
     # Exakte Werte fuer ein wiederherstellbares Backup
     $values = [ordered]@{}
 
-    # Aktiver Power Plan (GUID + Name)
+    # Activeer Power Plan (GUID + Name)
     $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20
     $guid = $null; $name = $null
     if ($r.Output -match '([0-9a-fA-F\-]{36})\s*\((.+?)\)') {
@@ -224,7 +224,7 @@ function Get-PerformanceRawValues {
         @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'; Name = 'HiberbootEnabled'; Type = 'DWord'; Value = (Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' $null) }
     )
 
-    # Ruhezustand / Virtual Memory (Pagefile) / TCP (effektiver Zustand inkl. hiberfil.sys)
+    # Hibernation / Virtual Memory (Pagefile) / TCP (effektiver Zustand inkl. hiberfil.sys)
     $hiberEnabled = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled' 1
     $hiberFile = Test-Path -Path (Join-Path $env:SystemRoot 'hiberfil.sys')
     $values['Hibernation'] = if ([int]$hiberEnabled -eq 1 -and $hiberFile) { 'On' } else { 'Off' }
@@ -256,10 +256,10 @@ function Get-PerformanceRawValues {
 function New-PerformanceBackup {
     param(
         [Parameter(Mandatory)][string]$BackupRoot,
-        [string]$Reason = 'manuell',
+        [string]$Reason = 'manual',
         [switch]$Quiet
     )
-    if (-not $BackupRoot) { throw 'Kein Backup-Ziel angegeben.' }
+    if (-not $BackupRoot) { throw 'No backup target given.' }
     if (-not (Test-Path -LiteralPath $BackupRoot)) {
         New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
     }
@@ -348,10 +348,10 @@ function Restore-PerformanceBackup {
         }
     }
 
-    # Ruhezustand
+    # Hibernation
     try {
         $r = Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/hibernate', ([string]$v.Hibernation).ToLower()) -TimeoutSec 30
-        $log += ("Ruhezustand: {0}" -f $v.Hibernation)
+        $log += ("Hibernation: {0}" -f $v.Hibernation)
     } catch { }
 
     # Virtual Memory (Pagefile)
@@ -395,7 +395,7 @@ function Restore-PerformanceBackup {
         $log += ("Power Plan: {0} ({1})" -f $v.PowerPlanName, $v.PowerPlanGuid)
     }
 
-    Write-Log ("Performance-Backup wiederhergestellt: {0}" -f $BackupDir) 'OK'
+    Write-Log ("Performance backup restored: {0}" -f $BackupDir) 'OK'
     return ($log -join "`n")
 }
 
@@ -415,6 +415,149 @@ function Invoke-PerformanceAction {
         'WindowsSearch' { return Set-PerformanceService -Service 'WSearch' -Mode $Value }
         'TcpTuning'     { return Set-PerformanceTcpTuning }
         'Recommended'   { return Set-PerformanceRecommended }
-        default         { throw ("Unbekannte Performance-Aktion: {0}" -f $Key) }
+        'SsdTrim'       { return Set-PerformanceSsdTrim }
+        'NtfsTweaks'    { return Set-PerformanceNtfsTweaks }
+        'SafeServices'  { return Set-PerformanceSafeServices }
+        'SafeTasks'     { return Set-PerformanceSafeTasks }
+        'PowerTuning'   { return Set-PerformancePowerTuning }
+        'SessionTuning' { return Set-PerformanceSessionTuning }
+        'Profile'       { return Set-PerformanceRoleProfile -Profile $Value }
+        default         { throw ("Unknown performance action: {0}" -f $Key) }
     }
+}
+
+function Set-PerformanceSsdTrim {
+    $done = @()
+    foreach ($v in @(Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' })) {
+        $r = Invoke-Native -FilePath 'defrag.exe' -Arguments @(("{0}:" -f $v.DriveLetter), '/O', '/U', '/V') -TimeoutSec 300
+        $done += ("{0}: {1}" -f $v.DriveLetter, $(if ($r.ExitCode -eq 0) { 'optimized/retrimmed' } else { 'checked' }))
+    }
+    return ("Storage optimization done: {0}" -f ($done -join '; '))
+}
+
+function Set-PerformanceNtfsTweaks {
+    $msg = @()
+    $r1 = Invoke-Native -FilePath 'fsutil.exe' -Arguments @('behavior', 'set', 'disable8dot3', '1') -TimeoutSec 20
+    if ($r1.ExitCode -eq 0) { $msg += '8.3 short names disabled (faster directory lookups)' }
+    $r2 = Invoke-Native -FilePath 'fsutil.exe' -Arguments @('behavior', 'set', 'disablelastaccess', '1') -TimeoutSec 20
+    if ($r2.ExitCode -eq 0) { $msg += 'last access timestamp disabled (less NTFS write overhead)' }
+    if ($msg.Count -eq 0) { throw 'fsutil tweaks could not be applied.' }
+    return ($msg -join '; ')
+}
+
+function Set-PerformanceSafeServices {
+    $candidates = @('Fax', 'MapsBroker', 'lfsvc', 'RetailDemo', 'SharedAccess', 'WbioSrvc', 'wisvc', 'XblAuthManager', 'XblGameSave')
+    $done = @()
+    foreach ($n in $candidates) {
+        $svc = Get-Service -Name $n -ErrorAction SilentlyContinue
+        if ($svc -and $svc.Status -eq 'Running' -and $svc.StartType -ne 'Disabled') {
+            try {
+                Stop-Service -Name $n -Force -ErrorAction Stop
+                Set-Service -Name $n -StartupType Manual
+                $done += $n
+            } catch { }
+        }
+    }
+    if ($done.Count -eq 0) { return 'No unnecessary services found in the safe list (already stopped or not installed).' }
+    return ("Unnecessary services stopped ({0})" -f ($done -join ', '))
+}
+
+function Set-PerformanceSafeTasks {
+    $targets = @(
+        '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser'
+        '\Microsoft\Windows\Application Experience\ProgramDataUpdater'
+        '\Microsoft\Windows\Customer Experience Improvement Program\Consolidator'
+        '\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip'
+        '\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector'
+        '\Microsoft\Windows\Maintenance\WinSAT'
+    )
+    $done = @()
+    foreach ($t in $targets) {
+        try {
+            $task = Get-ScheduledTask -TaskPath (Split-Path $t -Parent) -TaskName (Split-Path $t -Leaf) -ErrorAction Stop
+            if ($task.State -ne 'Disabled') {
+                Disable-ScheduledTask -InputObject $task -ErrorAction Stop | Out-Null
+                $done += (Split-Path $t -Leaf)
+            }
+        } catch { }
+    }
+    if ($done.Count -eq 0) { return 'No unnecessary scheduled tasks found in the safe list.' }
+    return ("Scheduled tasks disabled ({0})" -f ($done -join ', '))
+}
+
+function Set-PerformancePowerTuning {
+    $scheme = 'SCHEME_CURRENT'
+    $cmds = @(
+        @('SUB_PROCESSOR', 'PROCTHROTTLEMIN', '100'),
+        @('SUB_PROCESSOR', 'CPMINCORES', '100'),
+        @('SUB_PCIEXPRESS', 'ASPM', '0'),
+        @('SUB_USB', 'USBSELECTIVE', '0')
+    )
+    foreach ($c in $cmds) {
+        Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/setacvalueindex', $scheme, $c[0], $c[1], $c[2]) -TimeoutSec 20 | Out-Null
+    }
+    Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/setactive', $scheme) -TimeoutSec 20 | Out-Null
+    return 'Power fine-tuning applied (CPU min state 100%, core parking off, PCIe power saving off, USB suspend off).'
+}
+
+function Set-PerformanceSessionTuning {
+    $msg = @()
+    Set-PerfRegValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name 'EnableFirstLogonAnimation' -Value 0
+    $msg += 'first logon animation disabled'
+    Set-PerfRegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Value 1
+    $msg += 'background apps disabled'
+    Set-PerfRegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SystemPaneSuggestionsEnabled' -Value 0
+    Set-PerfRegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SoftLandingEnabled' -Value 0
+    $msg += 'Windows tips/suggestions disabled'
+    return ($msg -join '; ')
+}
+
+function Set-PerformanceRoleProfile {
+    param([ValidateSet('FileServer', 'RdsHost', 'SqlServer', 'SapHost', 'DomainController')][string]$Profile)
+    $log = @()
+    $log += Set-PerformancePowerPlan -Plan 'High'
+    $log += Set-PerformanceVisualFx -Mode 'Performance'
+    $log += Set-PerformancePriority -Mode 'Programs'
+    $log += Set-PerformanceHibernation -Mode 'Off'
+    $log += Set-PerformancePowerTuning
+    $log += Set-PerformanceSessionTuning
+    $log += Set-PerformanceSafeServices
+    $log += Set-PerformanceSafeTasks
+
+    switch ($Profile) {
+        'FileServer' {
+            $log += Set-PerformanceNtfsTweaks
+            Set-PerfRegValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'LargeSystemCache' -Value 1
+            $log += 'large system cache enabled (file server)'
+        }
+        'RdsHost' {
+            $log += Set-PerformanceNtfsTweaks
+        }
+        'SqlServer' {
+            if ((Get-CommandSafe 'sqlcmd.exe') -and @($script:SqlInstances).Count -gt 0) {
+                foreach ($inst in $script:SqlInstances) {
+                    $memMB = [int]($script:Ctx.TotalRAM_GB * 1024 * 0.75)
+                    $dop = [Math]::Max(1, [Math]::Min(8, [int]($script:Ctx.CPUCores / 2)))
+                    $r = Invoke-SqlQuery -InstanceName $inst.Name -Query ("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory', {0}; EXEC sp_configure 'max degree of parallelism', {1}; RECONFIGURE;" -f $memMB, $dop) -TimeoutSec 60
+                    if ($r -and $r.Ok) { $log += ("SQL {0}: max memory {1} MB, MAXDOP {2}" -f $inst.Name, $memMB, $dop) }
+                }
+            } else {
+                $log += 'SQL: sqlcmd/instances not available - memory settings skipped'
+            }
+        }
+        'SapHost' {
+            $log += Set-PerformanceNtfsTweaks
+            if ((Get-CommandSafe 'sqlcmd.exe') -and @($script:SqlInstances).Count -gt 0) {
+                foreach ($inst in $script:SqlInstances) {
+                    $memMB = [int]($script:Ctx.TotalRAM_GB * 1024 * 0.7)
+                    $r = Invoke-SqlQuery -InstanceName $inst.Name -Query ("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory', {0}; RECONFIGURE;" -f $memMB) -TimeoutSec 60
+                    if ($r -and $r.Ok) { $log += ("SQL {0}: max memory {1} MB (SAP B1 DB)" -f $inst.Name, $memMB) }
+                }
+            }
+        }
+        'DomainController' {
+            $log += Set-PerformanceNtfsTweaks
+        }
+    }
+    return ("Profile '{0}' applied:" -f $Profile) + "`n" + (($log | Where-Object { $_ }) -join "`n")
 }

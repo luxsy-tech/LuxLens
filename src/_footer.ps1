@@ -45,6 +45,7 @@ $dispatch = {
             Quick     = $Quick
             Zip       = $Zip
             NoOpen    = $NoOpen
+            Deep      = $Deep
         }
         if ($OutputPath)    { $runParams.OutputPath = $OutputPath }
         if ($LiveLogPath)   { $runParams.LiveLogPath = $LiveLogPath }

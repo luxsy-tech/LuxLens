@@ -20,6 +20,11 @@ $parts = @(
     'Checks.TasksServices.ps1',
     'Runner.ps1',
     'Performance.ps1',
+    'Checks.DeepSystem.ps1',
+    'Checks.DeepNetwork.ps1',
+    'Checks.DeepStorage.ps1',
+    'Checks.DeepApplications.ps1',
+    'Checks.DeepDirectory.ps1',
     'Gui.ps1',
     '_footer.ps1'
 )

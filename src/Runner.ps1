@@ -13,6 +13,7 @@ function Start-LuxLensAnalysis {
         [switch]$Quick,
         [switch]$Zip,
         [switch]$NoOpen,
+        [switch]$Deep,
         [string]$LiveLogPath,
         [string]$LiveJsonlPath,
         [string]$ResultPath
@@ -97,6 +98,16 @@ function Start-LuxLensAnalysis {
     if ($runSec     = $runAll -or ($Scope -contains 'Security'))  { Invoke-SecurityChecks }
     if ($runTasks   = $runAll -or ($Scope -contains 'Tasks'))     { Invoke-TasksServicesChecks }
 
+    # Deep Scan: erweiterte Analysen (optional - Laufzeit laenger)
+    if ($Deep) {
+        Write-Section 'DEEP SCAN (extended analyses)'
+        Invoke-DeepSystemChecks
+        Invoke-DeepNetworkChecks
+        Invoke-DeepStorageChecks
+        Invoke-DeepApplicationChecks
+        Invoke-DeepDirectoryChecks
+    }
+
     # Berichte
     Write-Section 'GENERATING REPORTS'
     $reportPath = Join-Path $outDir 'LuxLens_Report.md'
@@ -119,7 +130,14 @@ function Start-LuxLensAnalysis {
         Write-Log 'Creating ZIP archive ...' 'INFO'
         $zipPath = Join-Path $OutputPath ("{0}_{1}.zip" -f $env:COMPUTERNAME, $stamp)
         try {
-            Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zipPath -Force -ErrorAction Stop
+            # ZIP schlank halten: Rohdaten > 2 MB werden nicht eingepackt
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zipObj = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
+            Get-ChildItem -Path $outDir -Recurse -File | Where-Object { $_.Length -lt 2MB } | ForEach-Object {
+                $rel = $_.FullName.Substring($outDir.Length).TrimStart('\', '/')
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipObj, $_.FullName, $rel) | Out-Null
+            }
+            $zipObj.Dispose()
             Write-Log ("ZIP created: {0}" -f $zipPath) 'OK'
         } catch {
             Write-Log ("ZIP creation failed: {0}" -f $_.Exception.Message) 'WARN'

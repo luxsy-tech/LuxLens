@@ -37,6 +37,7 @@ function Get-SeverityRowStyle {
 
 # ------------------------------------------------------------- Farbschema
 # Dunkles Theme mit lila Akzenten (Passend zu den Luxbox-/LuxPic-Builds)
+Add-Type -AssemblyName System.Drawing
 $script:Theme = @{
     BgDark     = [System.Drawing.Color]::FromArgb(27, 29, 36)     # Fenster & Reiter (Anthrazit)
     BgPanel    = [System.Drawing.Color]::FromArgb(34, 37, 45)     # Panels, Gruppen, Leisten
@@ -278,6 +279,30 @@ function Enable-DarkTabs {
     })
 }
 
+function Get-LiveUtilization {
+    # Schnelle Werte fuer den Live-Monitor
+    $u = @{ Cpu = 0; Ram = 0; Queue = 0; NetKBs = 0 }
+    try {
+        $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        if ($cpu.LoadPercentage -ne $null) { $u.Cpu = [int]$cpu.LoadPercentage }
+    } catch { }
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+        if ($os.TotalVisibleMemorySize -gt 0) {
+            $u.Ram = [int](100 - ($os.FreePhysicalMemory / $os.TotalVisibleMemorySize * 100))
+        }
+    } catch { }
+    try {
+        $d = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction Stop | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1
+        if ($d) { $u.Queue = [math]::Round([double]$d.CurrentDiskQueueLength, 1) }
+    } catch { }
+    try {
+        $n = Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface -ErrorAction Stop
+        $u.NetKBs = [int](($n | Measure-Object -Property BytesTotalPersec -Sum).Sum / 1KB)
+    } catch { }
+    return $u
+}
+
 function Read-FileTail {
     param([string]$Path, [hashtable]$State, [string]$Key)
     if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return @() }
@@ -486,8 +511,8 @@ function Get-RepairActionList {
            Script = 'Stop-Service wuauserv,bits,cryptsvc -Force; Rename-Item "$env:SystemRoot\SoftwareDistribution" "SoftwareDistribution.bak" -Force -ErrorAction SilentlyContinue; Rename-Item "$env:SystemRoot\System32\catroot2" "catroot2.bak" -Force -ErrorAction SilentlyContinue; Start-Service bits,cryptsvc,wuauserv; "Windows Update components have been reset."';
            Desc = 'Repairs hanging/broken Windows Update scans by resetting the update database.' }
         @{ Key = 'wu_scan';      Group = 'Windows Update'; Name = 'Search for Windows updates'; NeedsReboot = $false;
-           Script = 'UsoClient.exe StartScan; "Suche gestartet - Results unter Settingen > Windows Update."';
-           Desc = 'Stosst eine Suche nach Windows-Updates an.' }
+           Script = 'UsoClient.exe StartScan; "Search started - results under Settings > Windows Update."';
+           Desc = 'Starts a search for Windows updates.' }
 
         @{ Key = 'time';         Group = 'Time & Domain'; Name = 'Repair time synchronization'; NeedsReboot = $false;
            Script = 'w32tm.exe /config /syncfromflags:domhier /update; Restart-Service W32Time; w32tm.exe /resync /force; w32tm.exe /query /status';
@@ -711,7 +736,7 @@ function Show-LuxLensGui {
         }
     })
 
-    $grpOpt = New-GuiGroup 'Options' 314 138 2 312
+    $grpOpt = New-GuiGroup 'Options' 314 166 2 312
     $leftScroll.Controls.Add($grpOpt)
 
     $lblEv = New-Object System.Windows.Forms.Label
@@ -742,28 +767,38 @@ function Show-LuxLensGui {
 
     $chkQuick = New-Object System.Windows.Forms.CheckBox
     $chkQuick.Text = 'Quick mode (less thorough)'
+    $chkQuick.UseMnemonic = $false
     $chkQuick.Location = New-Object System.Drawing.Point(14, 80)
     $chkQuick.Size = New-Object System.Drawing.Size(288, 22)
     $grpOpt.Controls.Add($chkQuick)
 
     $chkZip = New-Object System.Windows.Forms.CheckBox
     $chkZip.Text = 'Create ZIP archive (for AI/support)'
+    $chkZip.UseMnemonic = $false
     $chkZip.Location = New-Object System.Drawing.Point(14, 106)
     $chkZip.Size = New-Object System.Drawing.Size(288, 22)
     $chkZip.Checked = $true
     $grpOpt.Controls.Add($chkZip)
 
+    $chkDeep = New-Object System.Windows.Forms.CheckBox
+    $chkDeep.Text = 'Deep Scan (extended analyses)'
+    $chkDeep.UseMnemonic = $false
+    $chkDeep.Location = New-Object System.Drawing.Point(14, 132)
+    $chkDeep.Size = New-Object System.Drawing.Size(288, 22)
+    $chkDeep.Checked = $false
+    $grpOpt.Controls.Add($chkDeep)
+
     $btnStart = New-GuiButton 'Start Analysis' 314 50 'Primary'
-    $btnStart.Location = New-Object System.Drawing.Point(2, 458)
+    $btnStart.Location = New-Object System.Drawing.Point(2, 486)
     $btnStart.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11.5)
     $leftScroll.Controls.Add($btnStart)
 
     $btnCancel = New-GuiButton 'Cancel Running Analysis' 314 32 'Danger'
-    $btnCancel.Location = New-Object System.Drawing.Point(2, 512)
+    $btnCancel.Location = New-Object System.Drawing.Point(2, 540)
     Set-ButtonEnabled $btnCancel $false 'Danger'
     $leftScroll.Controls.Add($btnCancel)
 
-    $grpInfo = New-GuiGroup 'Systeminfo' 314 158 2 552
+    $grpInfo = New-GuiGroup 'System Info' 314 158 2 580
     $leftScroll.Controls.Add($grpInfo)
     $lblSysInfo = New-Object System.Windows.Forms.Label
     $lblSysInfo.Location = New-Object System.Drawing.Point(12, 22)
@@ -1003,7 +1038,7 @@ function Show-LuxLensGui {
             $action = $sender.Tag
             $msg = ("Do you want to run the following action?`n`n{0}`n`n{1}" -f $action.Name, $action.Desc)
             if ($action.NeedsReboot) { $msg += "`n`nACHTUNG: Ein Neustart ist danach erforderlich." }
-            $confirm = [System.Windows.Forms.MessageBox]::Show($msg, $action.Name, 'YesNo', 'Question')
+            $confirm = [System.Windows.Forms.MessageBox]::Show($msg, $action.Name, 'YesNo', 'Confirm')
             if ($confirm -ne 'Yes') { return }
 
             $g = $script:GuiState.Controls
@@ -1161,6 +1196,56 @@ function Show-LuxLensGui {
     $lblPerfTop.ForeColor = $script:Theme.TextMuted
     $pnlPerfActions.Controls.Add($lblPerfTop)
 
+    # ---- Live utilization monitor
+    $cardMon = New-Object System.Windows.Forms.Panel
+    $cardMon.Size = New-Object System.Drawing.Size(620, 118)
+    $cardMon.BackColor = [System.Drawing.Color]::FromArgb(46, 39, 69)
+    $cardMon.BorderStyle = 'FixedSingle'
+    $cardMon.Margin = New-Object System.Windows.Forms.Padding(4, 4, 4, 2)
+    $lblMon = New-Object System.Windows.Forms.Label
+    $lblMon.Text = 'Live Utilization'
+    $lblMon.UseMnemonic = $false
+    $lblMon.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10)
+    $lblMon.Location = New-Object System.Drawing.Point(12, 7)
+    $lblMon.Size = New-Object System.Drawing.Size(200, 20)
+    $lblMon.ForeColor = $script:Theme.AccentSoft
+    $cardMon.Controls.Add($lblMon)
+    $monitorBars = @{}
+    $metrics = @(
+        @{ K = 'Cpu';    N = 'CPU';        Y = 32; C = $script:Theme.Accent },
+        @{ K = 'Ram';    N = 'RAM';        Y = 53; C = [System.Drawing.Color]::FromArgb(105, 219, 124) },
+        @{ K = 'Queue';  N = 'Disk queue'; Y = 74; C = [System.Drawing.Color]::FromArgb(255, 169, 77) },
+        @{ K = 'NetKBs'; N = 'Network';    Y = 95; C = [System.Drawing.Color]::FromArgb(116, 192, 252) }
+    )
+    foreach ($m in $metrics) {
+        $lbl = New-Object System.Windows.Forms.Label
+        $lbl.Text = $m.N
+        $lbl.Location = New-Object System.Drawing.Point(14, $m.Y)
+        $lbl.Size = New-Object System.Drawing.Size(92, 16)
+        $lbl.ForeColor = $script:Theme.TextDim
+        $lbl.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+        $cardMon.Controls.Add($lbl)
+        $track = New-Object System.Windows.Forms.Panel
+        $track.Location = New-Object System.Drawing.Point(112, ($m.Y + 2))
+        $track.Size = New-Object System.Drawing.Size(378, 12)
+        $track.BackColor = $script:Theme.BgInput
+        $cardMon.Controls.Add($track)
+        $fill = New-Object System.Windows.Forms.Panel
+        $fill.Location = New-Object System.Drawing.Point(0, 0)
+        $fill.Size = New-Object System.Drawing.Size(0, 12)
+        $fill.BackColor = $m.C
+        $track.Controls.Add($fill)
+        $val = New-Object System.Windows.Forms.Label
+        $val.Text = '-'
+        $val.Location = New-Object System.Drawing.Point(500, $m.Y)
+        $val.Size = New-Object System.Drawing.Size(104, 16)
+        $val.ForeColor = $script:Theme.Text
+        $val.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+        $cardMon.Controls.Add($val)
+        $monitorBars[$m.K] = @{ Fill = $fill; Value = $val; Track = $track; Max = $(if ($m.K -eq 'Queue') { 4 } else { 100 }) }
+    }
+    $pnlPerfActions.Controls.Add($cardMon)
+
     $perfCards = @(
         @{ Title = 'Backup & Restore'; Desc = 'A backup is created automatically before every change. Backups are stored in "Backups\Performance" next to the app and can be restored at any time.'
            Actions = @(
@@ -1203,6 +1288,31 @@ function Show-LuxLensGui {
         @{ Title = 'TCP Auto-Tuning'; Desc = 'Reset receive window auto-tuning to default (helps with throttled network performance).'
            Actions = @(
             @{ Key = 'TcpTuning'; Value = 'Normal'; Text = 'Set to Normal' }) }
+        @{ Title = 'SSD / Storage Optimization'; Desc = 'TRIM/optimization for all fixed drives - keeps SSDs fast and extends their lifetime.'
+           Actions = @(
+            @{ Key = 'SsdTrim'; Value = ''; Text = 'Optimize Drives' }) }
+        @{ Title = 'NTFS Tweaks'; Desc = 'Disables 8.3 short names and last access timestamps - less file system overhead.'
+           Actions = @(
+            @{ Key = 'NtfsTweaks'; Value = ''; Text = 'Apply' }) }
+        @{ Title = 'Unnecessary Services'; Desc = 'Stops a safe list of rarely needed services (Fax, Maps, Xbox services and more).'
+           Actions = @(
+            @{ Key = 'SafeServices'; Value = ''; Text = 'Stop Services' }) }
+        @{ Title = 'Unnecessary Scheduled Tasks'; Desc = 'Disables telemetry/maintenance tasks that cost CPU and I/O in the background.'
+           Actions = @(
+            @{ Key = 'SafeTasks'; Value = ''; Text = 'Disable Tasks' }) }
+        @{ Title = 'Power Fine-Tuning'; Desc = 'CPU minimum state 100%, core parking off, PCIe power saving off, USB suspend off.'
+           Actions = @(
+            @{ Key = 'PowerTuning'; Value = ''; Text = 'Apply Tuning' }) }
+        @{ Title = 'Session Tuning'; Desc = 'Disables logon animation, background apps and Windows tips - faster logons (ideal for RDS hosts).'
+           Actions = @(
+            @{ Key = 'SessionTuning'; Value = ''; Text = 'Apply' }) }
+        @{ Title = 'Server Profiles (one-click)'; Desc = 'Curated setting bundles per server role - each applies many settings at once (backup is created first).'
+           Actions = @(
+            @{ Key = 'Profile'; Value = 'FileServer'; Text = 'File Server' },
+            @{ Key = 'Profile'; Value = 'RdsHost'; Text = 'RDS Host' },
+            @{ Key = 'Profile'; Value = 'SqlServer'; Text = 'SQL Server' },
+            @{ Key = 'Profile'; Value = 'SapHost'; Text = 'SAP Host' },
+            @{ Key = 'Profile'; Value = 'DomainController'; Text = 'Domain Ctrl' }) }
         @{ Title = 'Package: Recommended Settings'; Desc = 'High performance plan + performance visuals + programs favored + hibernation off - in one step.'
            Actions = @(
             @{ Key = 'Recommended'; Value = ''; Text = 'Apply Package' }) }
@@ -1264,7 +1374,7 @@ function Show-LuxLensGui {
                     }
                     'Backup' {
                         try {
-                            $dir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason 'manuell'
+                            $dir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason 'manual'
                             [System.Windows.Forms.MessageBox]::Show(("Backup created:`n{0}" -f $dir), 'Performance', 'OK', 'Information') | Out-Null
                             $g.statusLabel.Text = ("Performance backup created: {0}" -f $dir)
                         } catch {
@@ -1278,7 +1388,7 @@ function Show-LuxLensGui {
                             [System.Windows.Forms.MessageBox]::Show('No performance backup exists yet.', 'Performance', 'OK', 'Information') | Out-Null
                             return
                         }
-                        $confirm = [System.Windows.Forms.MessageBox]::Show(("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Question')
+                        $confirm = [System.Windows.Forms.MessageBox]::Show(("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Confirm')
                         if ($confirm -ne 'Yes') { return }
                         try {
                             $log = Restore-PerformanceBackup -BackupDir $latest.FullName
@@ -1295,7 +1405,7 @@ function Show-LuxLensGui {
 
                 # --- Normale Settingsaenderung: bestaetigen, automatisch sichern, anwenden ---
                 $msg = ("Do you want to apply the following setting?`n`n{0}: {1}`n`n{2}`n`nA backup is created automatically before the change." -f $act.Card, $act.Text, $act.Desc)
-                $confirm = [System.Windows.Forms.MessageBox]::Show($msg, 'Performance', 'YesNo', 'Question')
+                $confirm = [System.Windows.Forms.MessageBox]::Show($msg, 'Performance', 'YesNo', 'Confirm')
                 if ($confirm -ne 'Yes') { return }
                 $g.statusLabel.Text = ("Setting: {0} -> {1}" -f $act.Card, $act.Text)
 
@@ -1323,6 +1433,31 @@ function Show-LuxLensGui {
         }
         $pnlPerfActions.Controls.Add($card)
     }
+
+    # ---- Live-Monitor-Timer (aktiv nur im Performance-Reiter)
+    $monitorTimer = New-Object System.Windows.Forms.Timer
+    $monitorTimer.Interval = 2500
+    $monitorTimer.Add_Tick({
+        param($sender, $e)
+        $g = $script:GuiState.Controls
+        if (-not $g.monitorBars) { return }
+        try {
+            $u = Get-LiveUtilization
+            foreach ($k in $g.monitorBars.Keys) {
+                $b = $g.monitorBars[$k]
+                $pct = [math]::Min(100, ([double]$u[$k] / $b.Max * 100))
+                $b.Fill.Width = [int]($b.Track.Width * $pct / 100)
+                switch ($k) {
+                    'Cpu'    { $b.Value.Text = ("{0} %" -f $u.Cpu) }
+                    'Ram'    { $b.Value.Text = ("{0} %" -f $u.Ram) }
+                    'Queue'  { $b.Value.Text = ("{0}" -f $u.Queue) }
+                    'NetKBs' { $b.Value.Text = ("{0} KB/s" -f $u.NetKBs) }
+                }
+            }
+        } catch { }
+    })
+    $script:GuiState.Controls.monitorBars = $monitorBars
+    $script:GuiState.Controls.monitorTimer = $monitorTimer
 
     # ===================================================== TAB 4: Berichte
     $tabFiles = New-Object System.Windows.Forms.TabPage
@@ -1418,6 +1553,7 @@ function Show-LuxLensGui {
     $c.tabs = $tabs
     $c.chkAll = $chkAll
     $c.chkQuick = $chkQuick
+    $c.chkDeep = $chkDeep
     $c.chkZip = $chkZip
     $c.numEventDays = $numEventDays
     $c.numLogDays = $numLogDays
@@ -1448,9 +1584,15 @@ function Show-LuxLensGui {
 
     $tabs.Add_SelectedIndexChanged({
         param($sender, $e)
-        if ($script:GuiState.Controls.tabs.SelectedIndex -eq 2 -and -not $script:GuiState.PerfLoaded) {
-            $script:GuiState.PerfLoaded = $true
-            Update-PerformanceState
+        $g = $script:GuiState.Controls
+        if ($sender.SelectedIndex -eq 2) {
+            if (-not $script:GuiState.PerfLoaded) {
+                $script:GuiState.PerfLoaded = $true
+                Update-PerformanceState
+            }
+            if ($g.monitorTimer) { $g.monitorTimer.Start() }
+        } elseif ($g.monitorTimer) {
+            $g.monitorTimer.Stop()
         }
     })
 
@@ -1517,6 +1659,7 @@ function Show-LuxLensGui {
         [void]$cmd.AppendFormat(" -EventDays {0}", [int]$g.numEventDays.Value)
         [void]$cmd.AppendFormat(" -LogDays {0}", [int]$g.numLogDays.Value)
         if ($g.chkQuick.Checked) { [void]$cmd.Append(' -Quick') }
+        if ($g.chkDeep.Checked) { [void]$cmd.Append(' -Deep') }
         if ($g.chkZip.Checked) { [void]$cmd.Append(' -Zip') }
         [void]$cmd.AppendFormat(" -LiveLogPath '{0}'", ($logPath -replace "'", "''"))
         [void]$cmd.AppendFormat(" -LiveJsonlPath '{0}'", ($jsonlPath -replace "'", "''"))
@@ -1625,6 +1768,7 @@ function Show-LuxLensGui {
             )
             if ($g.chkQuick.Checked) { $argList += '-Quick' }
             if ($g.chkZip.Checked) { $argList += '-Zip' }
+        if ($g.chkDeep.Checked) { $argList += '-Deep' }
             $argList += ('-LiveLogPath "{0}"' -f $logPath)
             $argList += ('-LiveJsonlPath "{0}"' -f $jsonlPath)
             $argList += ('-ResultPath "{0}"' -f $resultPath)

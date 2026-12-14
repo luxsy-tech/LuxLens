@@ -18,7 +18,7 @@ function Test-AutomaticServices {
 
     if ($stopped.Count -eq 0) {
         Add-Finding -Category 'Services' -Id 'SVC-001' -Severity 'OK' `
-            -Title ("Alle {0} Autostart-Dienste laufen" -f $services.Count) | Out-Null
+            -Title ("Alle {0} Autostart Services laufen" -f $services.Count) | Out-Null
         return
     }
 
@@ -39,7 +39,7 @@ function Test-AutomaticServices {
     $otherStopped = @($stopped | Where-Object { $critStopped -notcontains $_ })
     if ($otherStopped.Count -gt 0) {
         Add-Finding -Category 'Services' -Id 'SVC-002' -Severity 'LOW' `
-            -Title ("Weitere gestoppte Autostart-Dienste: {0}" -f $otherStopped.Count) `
+            -Title ("Further stopped autostart services: {0}" -f $otherStopped.Count) `
             -Detail (Trunc (($otherStopped | Select-Object -First 12 | ForEach-Object { "{0} ({1})" -f $_.DisplayName, $_.Name }) -join '; ') 800) `
             -Recommendation 'Check whether the services are needed - otherwise set startup type to Manual/Disabled.' | Out-Null
     }
@@ -60,7 +60,7 @@ function Test-ServicesWithUserAccounts {
     $detail = ($services | ForEach-Object { "{0} -> {1}" -f $_.Name, $_.StartName }) -join '; '
     Save-Raw -Name 'Services_UserAccounts' -Content $detail -SubDir 'Commands' | Out-Null
     Add-Finding -Category 'Services' -Id 'SVC-ACCT-001' -Severity 'LOW' `
-        -Title ("Dienste unter Benutzerkonten: {0}" -f $services.Count) `
+        -Title ("Services running under user accounts: {0}" -f $services.Count) `
         -Detail (Trunc $detail 700) `
         -Recommendation 'Document service accounts: check password expiry/password changes (expired passwords stop services).' | Out-Null
 }
@@ -91,7 +91,7 @@ function Test-ScheduledTasks {
 
     if ($failed.Count -eq 0) {
         Add-Finding -Category 'Tasks' -Id 'TASK-001' -Severity 'OK' `
-            -Title ("Geplante Aufgaben OK ({0} aktiv, keine Fehler in den letzten {1} Tagen)" -f $tasks.Count, $script:CtxEventDays) | Out-Null
+            -Title ("Scheduled Tasks OK ({0} aktiv, keine Fehler in den letzten {1} Tagen)" -f $tasks.Count, $script:CtxEventDays) | Out-Null
         return
     }
 
@@ -118,8 +118,8 @@ function Test-WinRM {
 }
 
 function Invoke-TasksServicesChecks {
-    Invoke-Check -Category 'Services' -Name 'Autostart-Dienste' -Script { Test-AutomaticServices }
-    Invoke-Check -Category 'Services' -Name 'Dienstkonten' -Script { Test-ServicesWithUserAccounts }
-    Invoke-Check -Category 'Tasks' -Name 'Geplante Aufgaben' -Script { Test-ScheduledTasks }
+    Invoke-Check -Category 'Services' -Name 'Autostart Services' -Script { Test-AutomaticServices }
+    Invoke-Check -Category 'Services' -Name 'Service Accounts' -Script { Test-ServicesWithUserAccounts }
+    Invoke-Check -Category 'Tasks' -Name 'Scheduled Tasks' -Script { Test-ScheduledTasks }
     Invoke-Check -Category 'Services' -Name 'WinRM' -Script { Test-WinRM }
 }

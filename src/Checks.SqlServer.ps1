@@ -109,7 +109,7 @@ function Test-SqlInstanceBasics {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-TCPDYN-{0}" -f ($name -replace '\W','_')) -Severity 'MEDIUM' `
                     -Title ("Instanz {0} nutzt dynamische Ports" -f $name) `
                     -Detail ("TcpDynamicPorts = {0}" -f $dynPort) `
-                    -Recommendation 'Festen Port konfigurieren - dynamische Ports aendern sich nach Neustart und brechen Verbindungen.' | Out-Null
+                    -Recommendation 'Configure a fixed port - dynamic ports change after restarts and break connections.' | Out-Null
             }
         }
     }
@@ -191,7 +191,7 @@ function Test-SqlDatabases {
     if (-not (Get-CommandSafe 'sqlcmd.exe')) {
         Add-Finding -Category 'SQLServer' -Id 'SQL-DB-000' -Severity 'SKIPPED' `
             -Title 'sqlcmd.exe not installed - DB details could not be queried' `
-            -Detail 'Installieren Sie "SQL Server Command Line Utilities" oder fuehren Sie die Abfragen im SSMS aus.' | Out-Null
+            -Detail 'Install "SQL Server Command Line Utilities" or run the queries in SSMS.' | Out-Null
         return
     }
 
@@ -256,7 +256,7 @@ function Test-SqlDatabases {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-BACKUP-{0}" -f $tag) -Severity 'HIGH' `
                     -Title ("Instanz {0}: {1} Datenbank(en) OHNE jemals ein Vollbackup" -f $iName, $never.Count) `
                     -Evidence (Trunc ($never -join ', ') 700) `
-                    -Recommendation 'Backup-Strategie einrichten (SQL Agent Jobs/Wartungsplan) und Backups regelmaessig testen.' | Out-Null
+                    -Recommendation 'Set up a backup strategy (SQL Agent jobs/maintenance plan) and test backups regularly.' | Out-Null
             } elseif ($old.Count -gt 0) {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-BACKUP-{0}" -f $tag) -Severity 'MEDIUM' `
                     -Title ("Instanz {0}: veraltete Backups ({1} Datenbank(en) > 7 Tage)" -f $iName, $old.Count) `
@@ -277,7 +277,7 @@ function Test-SqlDatabases {
             if ($maxMem -and $maxMem -match '\|(2147483647|\d{9,})$') {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-MEM-{0}" -f $tag) -Severity 'MEDIUM' `
                     -Title ("Instanz {0}: MaxServerMemory nicht begrenzt ({1})" -f $iName, $maxMem) `
-                    -Recommendation ('MaxServerMemory begrenzen (empfohlen ca. 70-80 % des RAMs bei dediziertem SQL-Server, sonst Druck auf OS/RDS). Server hat {0} GB RAM.' -f $script:Ctx.TotalRAM_GB) `
+                    -Recommendation ('Limit MaxServerMemory (recommended ~70-80% of RAM on a dedicated SQL server, otherwise pressure on OS/RDS). Server has {0} GB RAM.' -f $script:Ctx.TotalRAM_GB) `
                     -FixCommands @(("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory', 12288; RECONFIGURE; -- Wert in MB anpassen")) | Out-Null
             } else {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-MEM-{0}" -f $tag) -Severity 'OK' `
@@ -318,20 +318,20 @@ function Test-SqlSecurityBasics {
     foreach ($inst in $script:SqlInstances) {
         $regId = $inst.RegId
         $loginMode = Get-RegValue "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\$regId\MSSQLServer" 'LoginMode' 0
-        $modeName = if ($loginMode -eq 2) { 'Gemischt (Windows + SQL-Authentifizierung)' } else { 'Nur Windows-Authentifizierung' }
+        $modeName = if ($loginMode -eq 2) { 'Gemischt (Windows + SQL-Authentifizierung)' } else { 'Windows authentication only' }
         $sev = if ($loginMode -eq 2) { 'LOW' } else { 'OK' }
         Add-Finding -Category 'SQLServer' -Id ("SQL-SEC-{0}" -f ($inst.Name -replace '\W','_')) -Severity $sev `
             -Title ("Instanz {0}: Authentifizierungsmodus = {1}" -f $inst.Name, $modeName) `
-            -Recommendation 'Windows-Authentifizierung bevorzugen; SA-Konto deaktivieren/starke Kennwoerter erzwingen.' | Out-Null
+            -Recommendation 'Prefer Windows authentication; disable the SA account/enforce strong passwords.' | Out-Null
     }
 }
 
 function Invoke-SqlChecks {
     $script:SqlInstances = @()
-    Invoke-Check -Category 'SQLServer' -Name 'SQL-Instanzen & Dienste' -Script { Test-SqlInstanceBasics }
+    Invoke-Check -Category 'SQLServer' -Name 'SQL Instances & Services' -Script { Test-SqlInstanceBasics }
     if (@($script:SqlInstances).Count -gt 0) {
-        Invoke-Check -Category 'SQLServer' -Name 'SQL-Fehlerprotokolle' -Script { Test-SqlErrorLog }
-        Invoke-Check -Category 'SQLServer' -Name 'SQL-Datenbanken & Backups' -Script { Test-SqlDatabases }
-        Invoke-Check -Category 'SQLServer' -Name 'SQL-Sicherheitsgrundlagen' -Script { Test-SqlSecurityBasics }
+        Invoke-Check -Category 'SQLServer' -Name 'SQL Error Logs' -Script { Test-SqlErrorLog }
+        Invoke-Check -Category 'SQLServer' -Name 'SQL Databases & Backups' -Script { Test-SqlDatabases }
+        Invoke-Check -Category 'SQLServer' -Name 'SQL Security Basics' -Script { Test-SqlSecurityBasics }
     }
 }

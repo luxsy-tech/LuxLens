@@ -10,8 +10,8 @@ function Test-RdpBasics {
     $deny = Get-RegValue $tsKey 'fDenyTSConnections' 1
     if ($deny -eq 1) {
         Add-Finding -Category 'RDP' -Id 'RDP-001' -Severity 'MEDIUM' `
-            -Title 'Remotedesktop ist DEAKTIVIERT (fDenyTSConnections = 1)' `
-            -Recommendation 'Fernwartung nur bei Bedarf aktivieren und NLA erzwingen.' `
+            -Title 'Remote Desktop is DISABLED (fDenyTSConnections = 1)' `
+            -Recommendation 'Enable remote access only when needed and enforce NLA.' `
             -FixCommands @("Set-ItemProperty -Path '$tsKey' -Name fDenyTSConnections -Value 0", 'Enable-NetFirewallRule -DisplayGroup "Remotedesktop"') | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-001' -Severity 'OK' -Title 'Remotedesktop ist aktiviert' | Out-Null
@@ -21,7 +21,7 @@ function Test-RdpBasics {
     if ($port -ne 3389) {
         Add-Finding -Category 'RDP' -Id 'RDP-002' -Severity 'INFO' `
             -Title ("RDP-Port ist geaendert: {0}" -f $port) `
-            -Recommendation 'Firewall-Regeln und Verbindungsdaten entsprechend anpassen.' | Out-Null
+            -Recommendation 'Adjust firewall rules and connection data accordingly.' | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-002' -Severity 'INFO' -Title "RDP-Port: $port (Standard)" | Out-Null
     }
@@ -32,7 +32,7 @@ function Test-RdpBasics {
         Add-Finding -Category 'RDP' -Id 'RDP-003' -Severity 'HIGH' `
             -Title 'Network Level Authentication (NLA) is NOT enforced' `
             -Detail ("UserAuthentication = {0}" -f $nla) `
-            -Recommendation 'NLA aktivieren - schuetzt vor RDP-Schwachstellen (BlueKeep etc.) und reduziert Last.' `
+            -Recommendation 'Enable NLA - protects against RDP vulnerabilities (BlueKeep etc.) and reduces load.' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name UserAuthentication -Value 1") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-003' -Severity 'OK' -Title 'NLA ist erzwungen (UserAuthentication = 1)' | Out-Null
@@ -40,11 +40,11 @@ function Test-RdpBasics {
 
     # Sicherheitsebene
     $secLayer = Get-RegValue $rdpKey 'SecurityLayer' 1
-    $secNames = @{ '0' = 'RDP-Sicherheitsebene (verschluesselt, kein TLS)'; '1' = 'Negotiate (TLS bevorzugt)'; '2' = 'TLS erzwungen' }
+    $secNames = @{ '0' = 'RDP security layer (encrypted, no TLS)'; '1' = 'Negotiate (TLS bevorzugt)'; '2' = 'TLS enforced' }
     if ($secLayer -eq 0) {
         Add-Finding -Category 'RDP' -Id 'RDP-004' -Severity 'MEDIUM' `
             -Title "RDP-Sicherheitsebene: $($secNames['0'])" `
-            -Recommendation 'SecurityLayer auf 2 (TLS) setzen.' `
+            -Recommendation 'Set SecurityLayer to 2 (TLS).' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name SecurityLayer -Value 2") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-004' -Severity 'OK' `
@@ -53,11 +53,11 @@ function Test-RdpBasics {
 
     # Verschluesselungsstufe
     $minEnc = Get-RegValue $rdpKey 'MinEncryptionLevel' 1
-    $encNames = @{ '1' = 'Niedrig (nur Client->Server)'; '2' = 'Clientkompatibel (Standard)'; '3' = 'Hoch (128-Bit)'; '4' = 'FIPS-kompatibel' }
+    $encNames = @{ '1' = 'Low (client->server only)'; '2' = 'Clientkompatibel (Standard)'; '3' = 'Hoch (128-Bit)'; '4' = 'FIPS-kompatibel' }
     if ($minEnc -le 1) {
         Add-Finding -Category 'RDP' -Id 'RDP-005' -Severity 'MEDIUM' `
             -Title "RDP-Verschluesselung: $($encNames[[string]$minEnc])" `
-            -Recommendation 'MinEncryptionLevel auf 2 oder 3 setzen.' `
+            -Recommendation 'Set MinEncryptionLevel to 2 or 3.' `
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name MinEncryptionLevel -Value 3") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-005' -Severity 'OK' `
@@ -104,17 +104,17 @@ function Test-RdpCertificate {
             $days = [int]((New-TimeSpan -Start (Get-Date) -End $cert.NotAfter).TotalDays)
             if ($days -lt 0) {
                 Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'HIGH' `
-                    -Title 'RDP-Zertifikat ist ABGELAUFEN' `
+                    -Title 'RDP certificate is EXPIRED' `
                     -Evidence ("Subject: {0} | Abgelaufen am: {1}" -f $cert.Subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Recommendation 'Zertifikat erneuern und dem RDP-Listener zuweisen.' | Out-Null
+                    -Recommendation 'Renew the certificate and assign it to the RDP listener.' | Out-Null
             } elseif ($days -lt 30) {
                 Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'MEDIUM' `
                     -Title ("RDP certificate expires in {0} days" -f $days) `
-                    -Evidence ("Subject: {0} | Gueltig bis: {1}" -f $cert.Subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Recommendation 'Zertifikat rechtzeitig erneuern.' | Out-Null
+                    -Evidence ("Subject: {0} | Valid until: {1}" -f $cert.Subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                    -Recommendation 'Renew the certificate in time.' | Out-Null
             } else {
                 Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'OK' `
-                    -Title ("RDP-Zertifikat gueltig (noch {0} Tage)" -f $days) `
+                    -Title ("RDP Certificate gueltig (noch {0} Tage)" -f $days) `
                     -Evidence ("Subject: {0} | Thumbprint: {1}" -f $cert.Subject, $cert.Thumbprint) | Out-Null
             }
         } else {
@@ -139,8 +139,8 @@ function Test-RdpFirewall {
     $enabled = @($rules | Where-Object { $_.Enabled -eq 'True' })
     if ($enabled.Count -eq 0) {
         Add-Finding -Category 'RDP' -Id 'RDP-FW-001' -Severity 'MEDIUM' `
-            -Title 'RDP-Firewallregeln vorhanden, aber alle deaktiviert' `
-            -Recommendation 'RDP-Regeln aktivieren oder RDP-Zugriff bewusst unterbinden.' | Out-Null
+            -Title 'RDP firewall rules exist but all are disabled' `
+            -Recommendation 'Enable the RDP rules or deliberately block RDP access.' | Out-Null
     } else {
         $detail = ($enabled | ForEach-Object { "{0} [{1}]" -f $_.DisplayName, $_.Profile }) -join '; '
         Add-Finding -Category 'RDP' -Id 'RDP-FW-001' -Severity 'OK' `
@@ -181,12 +181,12 @@ function Test-RdpSessions {
 
     if ($disc.Count -gt 5) {
         Add-Finding -Category 'RDP' -Id 'RDP-SESS-001' -Severity 'MEDIUM' `
-            -Title ("Viele getrennte RDP-Sitzungen: {0}" -f $disc.Count) `
+            -Title ("Viele getrennte RDP Sessions: {0}" -f $disc.Count) `
             -Evidence (Trunc ($r.Output) 500) `
-            -Recommendation 'Getrennte Sitzungen abmelden (logoff <ID>) und Zeitlimits konfigurieren - jede Sitzung belegt RAM/CPU.' | Out-Null
+            -Recommendation 'Log off disconnected sessions (logoff <ID>) and configure time limits - each session consumes RAM/CPU.' | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-SESS-001' -Severity 'OK' `
-            -Title ("RDP-Sitzungen: {0} aktiv, {1} getrennt" -f $active.Count, $disc.Count) `
+            -Title ("RDP Sessions: {0} aktiv, {1} getrennt" -f $active.Count, $disc.Count) `
             -Evidence (Trunc $r.Output 500) | Out-Null
     }
 }
@@ -303,7 +303,7 @@ function Test-RdpUserRights {
                 $sids = $Matches[1].Trim()
                 Save-Raw -Name 'RDP_LogonRight' -Content ("SeRemoteInteractiveLogonRight = $sids") -SubDir 'Commands' | Out-Null
                 Add-Finding -Category 'RDP' -Id 'RDP-RIGHT-001' -Severity 'INFO' `
-                    -Title 'RDP-Anmelderechte (SeRemoteInteractiveLogonRight) erfasst' `
+                    -Title 'RDP Logon Rights (SeRemoteInteractiveLogonRight) erfasst' `
                     -Evidence ("SIDs: {0}" -f (Trunc $sids 400)) `
                     -Recommendation 'Check that only Administrators/Remote Desktop Users have the right.' | Out-Null
             }
@@ -315,11 +315,11 @@ function Test-RdpUserRights {
 }
 
 function Invoke-RdpChecks {
-    Invoke-Check -Category 'RDP' -Name 'RDP-Grundeinstellungen' -Script { Test-RdpBasics }
-    Invoke-Check -Category 'RDP' -Name 'RDP-Zertifikat' -Script { Test-RdpCertificate }
-    Invoke-Check -Category 'RDP' -Name 'RDP-Firewall & Listener' -Script { Test-RdpFirewall }
-    Invoke-Check -Category 'RDP' -Name 'RDP-Sitzungen' -Script { Test-RdpSessions }
-    Invoke-Check -Category 'RDS' -Name 'RDS-Rollen & Lizenzierung' -Script { Test-RdsRoles }
-    Invoke-Check -Category 'RDP' -Name 'RDP-Ereignisprotokolle' -Script { Test-RdpEventLogs }
-    Invoke-Check -Category 'RDP' -Name 'RDP-Anmelderechte' -Script { Test-RdpUserRights }
+    Invoke-Check -Category 'RDP' -Name 'RDP Basic Settings' -Script { Test-RdpBasics }
+    Invoke-Check -Category 'RDP' -Name 'RDP Certificate' -Script { Test-RdpCertificate }
+    Invoke-Check -Category 'RDP' -Name 'RDP Firewall & Listener' -Script { Test-RdpFirewall }
+    Invoke-Check -Category 'RDP' -Name 'RDP Sessions' -Script { Test-RdpSessions }
+    Invoke-Check -Category 'RDS' -Name 'RDS Roles & Licensing' -Script { Test-RdsRoles }
+    Invoke-Check -Category 'RDP' -Name 'RDP Event Logs' -Script { Test-RdpEventLogs }
+    Invoke-Check -Category 'RDP' -Name 'RDP Logon Rights' -Script { Test-RdpUserRights }
 }

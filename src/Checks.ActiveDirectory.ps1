@@ -39,7 +39,7 @@ function Test-DomainJoin {
             -Recommendation 'Check manually: Test-ComputerSecureChannel -Verbose' | Out-Null
     }
 
-    # Anmeldeserver / DC-Erreichbarkeit
+    # Anmeldeserver / DC-Connectivity
     $nl = Invoke-Native -FilePath 'nltest.exe' -Arguments @('/dsgetdc:', $script:Ctx.Domain) -TimeoutSec 30
     Save-Raw -Name 'AD_Nltest_dsgetdc' -Content $nl.Output -SubDir 'Commands' | Out-Null
     if ($nl.ExitCode -eq 0) {
@@ -80,7 +80,7 @@ function Test-DcServices {
             Add-Finding -Category 'ActiveDirectory' -Id ("DC-SVC-{0}" -f $s.Name) -Severity 'CRITICAL' `
                 -Title ("DC-Dienst nicht aktiv: {0} ({1})" -f $s.Desc, $s.Name) `
                 -Detail ("Status: {0} | Starttyp: {1}" -f $svc.Status, $svc.StartType) `
-                -Recommendation 'Dienst sofort starten - ohne diesen Dienst funktionieren Anmeldung/Replikation nicht.' `
+                -Recommendation 'Start the service immediately - logon/replication does not work without it.' `
                 -FixCommands @(("Start-Service -Name '{0}'" -f $s.Name), ("Set-Service -Name '{0}' -StartupType Automatic" -f $s.Name)) | Out-Null
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id ("DC-SVC-{0}" -f $s.Name) -Severity 'OK' `
@@ -131,7 +131,7 @@ function Test-DcFsmo {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-FSMO-002' -Severity 'MEDIUM' `
                 -Title 'PDC emulator does not sync against an external time source' `
                 -Detail 'The PDC emulator is the time source for the whole domain. Type is NT5DS (domain hierarchy) but should be NTP/external.' `
-                -Recommendation 'Externe NTP-Quelle auf dem PDC-Emulator konfigurieren.' `
+                -Recommendation 'Configure an external NTP source on the PDC emulator.' `
                 -FixCommands @('w32tm.exe /config /manualpeerlist:"time.windows.com,0x8 pool.ntp.org,0x8" /syncfromflags:manual /reliable:yes /update', 'Restart-Service W32Time', 'w32tm.exe /resync /force') | Out-Null
         }
     }
@@ -153,7 +153,7 @@ function Test-DcReplication {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-001' -Severity 'CRITICAL' `
                 -Title ("AD-Replikation: {0} Partner mit Fehlern" -f $fails.Count) `
                 -Evidence (Trunc ($fails -join ' | ') 700) `
-                -Recommendation 'Replikationsfehler sofort klaeren (RPC-Ports, DNS, DC-Erreichbarkeit). Details: repadmin /showrepl * /csv' `
+                -Recommendation 'Resolve replication errors immediately (RPC ports, DNS, DC reachability). Details: repadmin /showrepl * /csv' `
                 -FixCommands @('repadmin.exe /replsummary', 'repadmin.exe /showrepl * /verbose', 'repadmin.exe /syncall /AdeP') | Out-Null
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-REPL-001' -Severity 'OK' `
@@ -289,7 +289,7 @@ function Test-DcDns {
                 if ($fwd.Count -eq 0) {
                     Add-Finding -Category 'ActiveDirectory' -Id 'DC-DNS-002' -Severity 'LOW' `
                         -Title 'DNS forwarder not configured' `
-                        -Recommendation 'Forwarder (z.B. Provider-DNS) konfigurieren, damit externe Namen aufloesbar sind.' | Out-Null
+                        -Recommendation 'Configure forwarders (e.g. provider DNS) so external names can be resolved.' | Out-Null
                 }
             } catch { }
         }
@@ -324,7 +324,7 @@ function Test-DcDatabase {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-001' -Severity 'CRITICAL' `
                     -Title ("NTDS-Laufwerk {0}: nur {1} GB frei" -f $drive.Name, $freeGB) `
                     -Detail ($evidence -join ' | ') `
-                    -Recommendation 'Speicher freigeben: OHNE Platz kann das AD wachsen, die Replikation stocken und der DC abstuerzen.' | Out-Null
+                    -Recommendation 'Free up space: without space AD cannot grow, replication stalls and the DC may crash.' | Out-Null
             } else {
                 Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-001' -Severity 'OK' `
                     -Title ("NTDS-Datenbank OK ({0} MB, {1} GB frei)" -f [math]::Round($db.Length / 1MB, 1), $freeGB) `
@@ -343,7 +343,7 @@ function Test-DcDatabase {
         Save-Raw -Name 'AD_NTDS_Paths' -Content ($evidence -join "`r`n") -SubDir 'Commands' | Out-Null
     }
 
-    # Backup-Status via repadmin
+    # Backup Status via repadmin
     if (Get-CommandSafe 'repadmin.exe') {
         $bk = Invoke-Native -FilePath 'repadmin.exe' -Arguments @('/showbackup','*') -TimeoutSec 120
         Save-Raw -Name 'AD_Backup' -Content $bk.Output -SubDir 'Commands' | Out-Null
@@ -362,7 +362,7 @@ function Test-DcDatabase {
         } else {
             Add-Finding -Category 'ActiveDirectory' -Id 'DC-DB-002' -Severity 'MEDIUM' `
                 -Title 'No AD system state backup found (repadmin /showbackup)' `
-                -Recommendation 'Windows Server Backup mit Systemzustand auf DCs einrichten.' | Out-Null
+                -Recommendation 'Set up Windows Server Backup with system state on the DCs.' | Out-Null
         }
     }
 }
@@ -387,7 +387,7 @@ function Test-DcSecurity {
     if ($cb -lt 2) {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-LDAPCB' -Severity 'LOW' `
             -Title ("LDAP Channel Binding nicht erzwungen (LdapEnforceChannelBinding={0})" -f $cb) `
-            -Recommendation 'Channel Binding auf 2 setzen (Wenn unterstuetzt), nachdem Clients kompatibel sind.' | Out-Null
+            -Recommendation 'Set channel binding to 2 (when supported) after clients are compatible.' | Out-Null
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-LDAPCB' -Severity 'OK' `
             -Title ("LDAP Channel Binding aktiv (={0})" -f $cb) | Out-Null
@@ -398,7 +398,7 @@ function Test-DcSecurity {
     $ntlmrestrict = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0' 'RestrictReceivingNTLMTraffic' $null
     Add-Finding -Category 'ActiveDirectory' -Id 'DC-SEC-NTLM' -Severity 'INFO' `
         -Title ("NTLM-Einschraenkung: RestrictReceivingNTLMTraffic={0}, AuditReceivingNTLMTraffic={1}" -f $ntlmrestrict, $ntlmaudit) `
-        -Recommendation 'NTLM schrittweise einschraenken (Audit zuerst), Kerberos bevorzugen.' | Out-Null
+        -Recommendation 'Restrict NTLM step by step (audit first), prefer Kerberos.' | Out-Null
 
     # SMB-Signatur auf DCs
     $reqSign = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Services\LanManServer\Parameters' 'RequireSecuritySignature' 0
@@ -490,18 +490,18 @@ function Invoke-AdChecks {
     Invoke-Check -Category 'ActiveDirectory' -Name 'Domain Join / Secure Channel' -Script { Test-DomainJoin }
     if ($script:Ctx.IsDomainController) {
         Write-Log 'Domain controller detected - running DC checks.' 'INFO'
-        Invoke-Check -Category 'ActiveDirectory' -Name 'DC-Dienste' -Script { Test-DcServices }
-        Invoke-Check -Category 'ActiveDirectory' -Name 'FSMO-Rollen & Zeit' -Script { Test-DcFsmo }
+        Invoke-Check -Category 'ActiveDirectory' -Name 'DC Services' -Script { Test-DcServices }
+        Invoke-Check -Category 'ActiveDirectory' -Name 'FSMO Roles & Time' -Script { Test-DcFsmo }
         Invoke-Check -Category 'ActiveDirectory' -Name 'AD-Replikation' -Script { Test-DcReplication }
         Invoke-Check -Category 'ActiveDirectory' -Name 'dcdiag Diagnose' -Script { Test-DcDiag }
-        Invoke-Check -Category 'ActiveDirectory' -Name 'SYSVOL/NETLOGON-Freigaben' -Script { Test-DcShares }
+        Invoke-Check -Category 'ActiveDirectory' -Name 'SYSVOL/NETLOGON Shares' -Script { Test-DcShares }
         Invoke-Check -Category 'ActiveDirectory' -Name 'AD-DNS' -Script { Test-DcDns }
-        Invoke-Check -Category 'ActiveDirectory' -Name 'NTDS-Datenbank & Backup' -Script { Test-DcDatabase }
-        Invoke-Check -Category 'ActiveDirectory' -Name 'DC-Sicherheitseinstellungen' -Script { Test-DcSecurity }
+        Invoke-Check -Category 'ActiveDirectory' -Name 'NTDS Database & Backup' -Script { Test-DcDatabase }
+        Invoke-Check -Category 'ActiveDirectory' -Name 'DC Security Settings' -Script { Test-DcSecurity }
     } else {
         Add-Finding -Category 'ActiveDirectory' -Id 'DC-GATE' -Severity 'INFO' `
             -Title 'No domain controller - DC-specific checks skipped' `
             -Detail ("Role: {0}" -f $script:Ctx.DomainRoleName) | Out-Null
     }
-    Invoke-Check -Category 'ActiveDirectory' -Name 'Konten & Richtlinien' -Script { Test-AdAccounts }
+    Invoke-Check -Category 'ActiveDirectory' -Name 'Accounts & Policies' -Script { Test-AdAccounts }
 }

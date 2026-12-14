@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.1.0'
+$script:ToolVersion  = '1.2.0'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
@@ -295,7 +295,7 @@ function Invoke-External {
         [int]$TruncateChars = 0
     )
     if (-not (Get-CommandSafe ($FilePath -replace '.*\\', ''))) {
-        Write-Log "Kommando nicht verfuegbar: $FilePath" 'DEBUG'
+        Write-Log "Command not available: $FilePath" 'DEBUG'
         return $null
     }
     $r = Invoke-Native -FilePath $FilePath -Arguments $Arguments -TimeoutSec $TimeoutSec
@@ -393,7 +393,7 @@ function Get-KnownEventInfo {
         '1057'  = @{ S = 'MEDIUM'; T = 'Group Policy: object could not be read (1057)'; R = 'Check SYSVOL replication and GPO permissions.' }
         '1058'  = @{ S = 'MEDIUM'; T = 'Group Policy: gpt.ini could not be read (1058)'; R = 'Check SYSVOL access/DFS-R replication.' }
         '36'    = @{ S = 'MEDIUM'; T = 'W32Time: Time synchronization failed (36)'; R = 'Configure the time source (w32tm /configuration), firewall UDP 123.' }
-        '47'    = @{ S = 'MEDIUM'; T = 'W32Time: No time source configured'; R = 'w32tm /config /manualpeerlist:<Quelle> /syncfromflags:manual' }
+        '47'    = @{ S = 'MEDIUM'; T = 'W32Time: No time source configured'; R = 'w32tm /config /manualpeerlist:<source> /syncfromflags:manual' }
         '50'    = @{ S = 'MEDIUM'; T = 'W32Time: Time difference too large'; R = 'Check time synchronization (Kerberos only tolerates +/- 5 min).' }
         '7000'  = @{ S = 'HIGH';  T = 'Service could not be started (7000)'; R = 'Check the service dependencies and logon credentials.' }
         '7001'  = @{ S = 'HIGH';  T = 'A dependent service could not be started (7001)'; R = 'Check dependencies.' }

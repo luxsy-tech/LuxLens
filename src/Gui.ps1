@@ -279,28 +279,106 @@ function Enable-DarkTabs {
     })
 }
 
-function Get-LiveUtilization {
-    # Schnelle Werte fuer den Live-Monitor
-    $u = @{ Cpu = 0; Ram = 0; Queue = 0; NetKBs = 0 }
+# ------------------------------------------------- Live-Monitor (Performance)
+# WICHTIG: Alle Messungen laufen in einem Hintergrund-Thread (Runspace).
+# Der UI-Thread zeichnet nur noch den letzten Snapshot - dadurch bleibt die App
+# auch bei langsamen Zaehlern/WMI fluessig. CPU/RAM kommen per P/Invoke (sofort).
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class LuxPerf {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FT { public uint Low; public uint High; }
+    [DllImport("kernel32.dll")]
+    private static extern bool GetSystemTimes(out FT idle, out FT kernel, out FT user);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MEM {
+        public uint Length; public uint Load;
+        public ulong TotalPhys; public ulong AvailPhys; public ulong TotalPage; public ulong AvailPage;
+        public ulong TotalVirt; public ulong AvailVirt; public ulong AvailExt;
+    }
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MEM buf);
+    public static long[] GetTimes() {
+        FT i, k, u;
+        GetSystemTimes(out i, out k, out u);
+        return new long[] { ((long)i.High << 32) | i.Low, ((long)k.High << 32) | k.Low, ((long)u.High << 32) | u.Low };
+    }
+    public static uint GetMemLoad() {
+        MEM m = new MEM();
+        m.Length = (uint)Marshal.SizeOf(typeof(MEM));
+        GlobalMemoryStatusEx(ref m);
+        return m.Load;
+    }
+}
+"@ -ErrorAction SilentlyContinue
+
+$script:SamplerScript = {
+    param($state)
+    $last = $null
+    while ($state['Running']) {
+        try {
+            # CPU (Delta der Systemzeiten) + RAM - per P/Invoke, praktisch sofort
+            $t = [LuxPerf]::GetTimes()
+            $cpu = 0
+            if ($last) {
+                $idleD = $t[0] - $last[0]
+                $total = ($t[1] - $last[1]) + ($t[2] - $last[2])
+                if ($total -gt 0) { $cpu = [int][Math]::Max(0, [Math]::Min(100, 100 - ($idleD / $total * 100))) }
+            }
+            $last = $t
+            $ram = [int][LuxPerf]::GetMemLoad()
+
+            # Disk-Queue + Netzwerk ueber Zaeler (darf langsam sein - laeuft im Hintergrund)
+            $queue = $state['Queue']
+            $net = $state['NetKBs']
+            try {
+                $c = Get-Counter -Counter @('\PhysicalDisk(_Total)\Current Disk Queue Length', '\Network Interface(*)\Bytes Total/sec') -SampleInterval 1 -MaxSamples 1 -ErrorAction Stop
+                $q = $c.CounterSamples | Where-Object { $_.Path -match 'Queue' } | Select-Object -First 1
+                if ($q) { $queue = [math]::Round([double]$q.CookedValue, 2) }
+                $nb = ($c.CounterSamples | Where-Object { $_.Path -match 'Bytes Total' } | Measure-Object -Property CookedValue -Sum).Sum
+                if ($null -ne $nb) { $net = [int]($nb / 1KB) }
+            } catch { }
+            $state['Queue'] = $queue
+            $state['NetKBs'] = $net
+            $state['Sample'] = @{ Cpu = $cpu; Ram = $ram; Queue = $queue; NetKBs = $net; At = (Get-Date) }
+        } catch { }
+        Start-Sleep -Seconds 3
+    }
+}
+
+function Start-LuxSampler {
+    if ($script:GuiState.Sampler) { return }
     try {
-        $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
-        if ($cpu.LoadPercentage -ne $null) { $u.Cpu = [int]$cpu.LoadPercentage }
-    } catch { }
-    try {
-        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        if ($os.TotalVisibleMemorySize -gt 0) {
-            $u.Ram = [int](100 - ($os.FreePhysicalMemory / $os.TotalVisibleMemorySize * 100))
-        }
-    } catch { }
-    try {
-        $d = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction Stop | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1
-        if ($d) { $u.Queue = [math]::Round([double]$d.CurrentDiskQueueLength, 1) }
-    } catch { }
-    try {
-        $n = Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface -ErrorAction Stop
-        $u.NetKBs = [int](($n | Measure-Object -Property BytesTotalPersec -Sum).Sum / 1KB)
-    } catch { }
-    return $u
+        $state = [hashtable]::Synchronized(@{ Running = $true; Sample = $null; Queue = 0; NetKBs = 0 })
+        $rs = [runspacefactory]::CreateRunspace()
+        $rs.Open()
+        $ps = [powershell]::Create()
+        $ps.Runspace = $rs
+        $null = $ps.AddScript($script:SamplerScript).AddArgument($state)
+        $handle = $ps.BeginInvoke()
+        $script:GuiState.Sampler = @{ State = $state; PS = $ps; RS = $rs; Handle = $handle }
+    } catch {
+        $script:GuiState.Sampler = $null
+    }
+}
+
+function Stop-LuxSampler {
+    $s = $script:GuiState.Sampler
+    if (-not $s) { return }
+    $script:GuiState.Sampler = $null
+    try { $s.State['Running'] = $false } catch { }
+    try { $s.PS.Stop() } catch { }
+    try { $s.PS.Dispose() } catch { }
+    try { $s.RS.Close(); $s.RS.Dispose() } catch { }
+}
+
+function Get-LiveSnapshot {
+    # Liefert den letzten Snapshot des Hintergrund-Samplers (sofort, blockiert nie)
+    $s = $script:GuiState.Sampler
+    if (-not $s) { return $null }
+    try { return $s.State['Sample'] } catch { return $null }
 }
 
 function Read-FileTail {
@@ -1436,25 +1514,24 @@ function Show-LuxLensGui {
 
     # ---- Live-Monitor-Timer (aktiv nur im Performance-Reiter)
     $monitorTimer = New-Object System.Windows.Forms.Timer
-    $monitorTimer.Interval = 2500
+    $monitorTimer.Interval = 1000
     $monitorTimer.Add_Tick({
         param($sender, $e)
         $g = $script:GuiState.Controls
         if (-not $g.monitorBars) { return }
-        try {
-            $u = Get-LiveUtilization
-            foreach ($k in $g.monitorBars.Keys) {
-                $b = $g.monitorBars[$k]
-                $pct = [math]::Min(100, ([double]$u[$k] / $b.Max * 100))
-                $b.Fill.Width = [int]($b.Track.Width * $pct / 100)
-                switch ($k) {
-                    'Cpu'    { $b.Value.Text = ("{0} %" -f $u.Cpu) }
-                    'Ram'    { $b.Value.Text = ("{0} %" -f $u.Ram) }
-                    'Queue'  { $b.Value.Text = ("{0}" -f $u.Queue) }
-                    'NetKBs' { $b.Value.Text = ("{0} KB/s" -f $u.NetKBs) }
-                }
+        $u = Get-LiveSnapshot
+        if (-not $u) { return }
+        foreach ($k in $g.monitorBars.Keys) {
+            $b = $g.monitorBars[$k]
+            $pct = [math]::Min(100, ([double]$u[$k] / $b.Max * 100))
+            $b.Fill.Width = [int]($b.Track.Width * $pct / 100)
+            switch ($k) {
+                'Cpu'    { $b.Value.Text = ("{0} %" -f $u.Cpu) }
+                'Ram'    { $b.Value.Text = ("{0} %" -f $u.Ram) }
+                'Queue'  { $b.Value.Text = ("{0}" -f $u.Queue) }
+                'NetKBs' { $b.Value.Text = ("{0} KB/s" -f $u.NetKBs) }
             }
-        } catch { }
+        }
     })
     $script:GuiState.Controls.monitorBars = $monitorBars
     $script:GuiState.Controls.monitorTimer = $monitorTimer
@@ -1590,9 +1667,11 @@ function Show-LuxLensGui {
                 $script:GuiState.PerfLoaded = $true
                 Update-PerformanceState
             }
+            Start-LuxSampler
             if ($g.monitorTimer) { $g.monitorTimer.Start() }
-        } elseif ($g.monitorTimer) {
-            $g.monitorTimer.Stop()
+        } else {
+            if ($g.monitorTimer) { $g.monitorTimer.Stop() }
+            Stop-LuxSampler
         }
     })
 
@@ -1820,6 +1899,7 @@ function Show-LuxLensGui {
 
     $form.Add_FormClosing({
         param($sender, $e)
+        Stop-LuxSampler
         if ($script:GuiState.Async) {
             $confirm = [System.Windows.Forms.MessageBox]::Show('An operation is still running. Really quit?', 'Quit', 'YesNo', 'Warning')
             if ($confirm -ne 'Yes') {

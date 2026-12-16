@@ -72,6 +72,23 @@ function Get-SeverityText {
     }
 }
 
+function Confirm-LuxDialog {
+    # Bestaetigungsdialog (Ja/Nein) - immer im Vordergrund des Hauptfensters und
+    # mit typisierten Enum-Werten. String-Werte wie 'Confirm' als MessageBoxIcon
+    # sind ungueltig und lassen den Aufruf werfen - der Dialog erscheint dann nie
+    # und die Aktion wird still abgebrochen.
+    param([string]$Message, [string]$Caption = 'Confirm')
+    $owner = [System.Windows.Forms.Form]::ActiveForm
+    $btns = [System.Windows.Forms.MessageBoxButtons]::YesNo
+    $icon = [System.Windows.Forms.MessageBoxIcon]::Question
+    $r = if ($owner) {
+        [System.Windows.Forms.MessageBox]::Show($owner, $Message, $Caption, $btns, $icon)
+    } else {
+        [System.Windows.Forms.MessageBox]::Show($Message, $Caption, $btns, $icon)
+    }
+    return ($r -eq [System.Windows.Forms.DialogResult]::Yes)
+}
+
 function New-GuiButton {
     param([string]$Text, [int]$Width = 120, [int]$Height = 30, [string]$Style = 'Secondary')
     $b = New-Object System.Windows.Forms.Button
@@ -428,7 +445,7 @@ function Start-GuiProcess {
         $p.StartInfo = $psi
         $p.Start() | Out-Null
     } catch {
-        [System.Windows.Forms.MessageBox]::Show(("Could not start the operation: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show(("Could not start the operation: {0}" -f $_.Exception.Message), 'Error', 'OK', 'Error') | Out-Null
         return
     }
 
@@ -1164,9 +1181,8 @@ function Show-LuxLensGui {
             param($sender, $e)
             $action = $sender.Tag
             $msg = ("Do you want to run the following action?`n`n{0}`n`n{1}" -f $action.Name, $action.Desc)
-            if ($action.NeedsReboot) { $msg += "`n`nACHTUNG: Ein Neustart ist danach erforderlich." }
-            $confirm = [System.Windows.Forms.MessageBox]::Show($msg, $action.Name, 'YesNo', 'Confirm')
-            if ($confirm -ne 'Yes') { return }
+            if ($action.NeedsReboot) { $msg += "`n`nNOTE: A restart is required afterwards." }
+            if (-not (Confirm-LuxDialog -Message $msg -Caption $action.Name)) { return }
 
             $g = $script:GuiState.Controls
             $g.tabs.SelectedIndex = 1
@@ -1592,9 +1608,8 @@ function Show-LuxLensGui {
                             [System.Windows.Forms.MessageBox]::Show('No performance backup exists yet.', 'Performance', 'OK', 'Information') | Out-Null
                             return
                         }
-                        $confirm = [System.Windows.Forms.MessageBox]::Show(("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Confirm')
-                        if ($confirm -ne 'Yes') {
-                            Add-PerfActivity 'Restore cancelled.' 'Info'
+                        if (-not (Confirm-LuxDialog -Message ("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')) -Caption 'Performance')) {
+                            Add-PerfActivity 'Restore cancelled by user.' 'Info'
                             return
                         }
                         Set-PerfBusy $true ("Restoring backup from {0} ..." -f $latest.CreationTime.ToString('yyyy-MM-dd HH:mm'))
@@ -1615,9 +1630,8 @@ function Show-LuxLensGui {
 
                 # --- Normale Settingsaenderung: bestaetigen, automatisch sichern, anwenden ---
                 $msg = ("Do you want to apply the following setting?`n`n{0}: {1}`n`n{2}`n`nA backup is created automatically before the change." -f $act.Card, $act.Text, $act.Desc)
-                $confirm = [System.Windows.Forms.MessageBox]::Show($msg, 'Performance', 'YesNo', 'Confirm')
-                if ($confirm -ne 'Yes') {
-                    Add-PerfActivity ("Cancelled: {0} -> {1}" -f $act.Card, $act.Text) 'Info'
+                if (-not (Confirm-LuxDialog -Message $msg -Caption 'Performance')) {
+                    Add-PerfActivity ("Cancelled by user: {0} -> {1}" -f $act.Card, $act.Text) 'Info'
                     return
                 }
 
@@ -1745,7 +1759,7 @@ function Show-LuxLensGui {
             $script:GuiState.Controls.statusLabel.Text = ("ZIP created: {0}" -f $zipPath)
             [System.Windows.Forms.MessageBox]::Show(("ZIP created:`n{0}" -f $zipPath), 'ZIP', 'OK', 'Information') | Out-Null
         } catch {
-            [System.Windows.Forms.MessageBox]::Show(("ZIP failed: {0}" -f $_.Exception.Message), 'Fehler', 'OK', 'Error') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show(("ZIP failed: {0}" -f $_.Exception.Message), 'Error', 'OK', 'Error') | Out-Null
         }
     })
     $pnlFileTop.Controls.Add($btnZip)
@@ -2008,8 +2022,7 @@ function Show-LuxLensGui {
     $btnCancel.Add_Click({
         param($sender, $e)
         if ($sender.Tag -eq 'off') { return }
-        $confirm = [System.Windows.Forms.MessageBox]::Show('Really cancel the analysis?', 'Abbrechen', 'YesNo', 'Warning')
-        if ($confirm -eq 'Yes') {
+        if (Confirm-LuxDialog -Message 'Really cancel the analysis?' -Caption 'Cancel Analysis') {
             Stop-GuiProcess
             $g = $script:GuiState.Controls
             $g.progAnalysis.Style = 'Continuous'
@@ -2049,8 +2062,7 @@ function Show-LuxLensGui {
         param($sender, $e)
         Stop-LuxSampler
         if ($script:GuiState.Async) {
-            $confirm = [System.Windows.Forms.MessageBox]::Show('An operation is still running. Really quit?', 'Quit', 'YesNo', 'Warning')
-            if ($confirm -ne 'Yes') {
+            if (-not (Confirm-LuxDialog -Message 'An operation is still running. Really quit?' -Caption 'Quit')) {
                 $e.Cancel = $true
                 return
             }

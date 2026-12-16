@@ -94,7 +94,7 @@ function Set-PerformancePowerPlan {
             throw ("Power Plan konnte nicht gesetzt werden: {0}" -f (Trunc ($r.Output + ' ' + $r.Error) 200))
         }
     }
-    return ("Power Plan aktiv: {0}" -f (Trunc (Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20).Output 80))
+    return ("Power plan active: {0}" -f (Trunc (Invoke-Native -FilePath 'powercfg.exe' -Arguments @('/getactivescheme') -TimeoutSec 20).Output 80))
 }
 
 function Set-PerformanceVisualFx {
@@ -137,7 +137,7 @@ function Set-PerformancePagefile {
     param([ValidateSet('On', 'Off')][string]$Mode)
     $cs = Get-CimInstance Win32_ComputerSystem
     Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = ($Mode -eq 'On') }
-    return ("Virtual Memory (Pagefile) wird jetzt {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'managed automatically' } else { 'manual verwaltet' }))
+    return ("Virtual memory (pagefile) is now {0} (takes effect after restart)." -f $(if ($Mode -eq 'On') { 'managed automatically' } else { 'managed manually' }))
 }
 
 function Set-PerformanceHibernation {
@@ -154,7 +154,7 @@ function Set-PerformanceFastStartup {
     param([ValidateSet('On', 'Off')][string]$Mode)
     $value = if ($Mode -eq 'On') { 1 } else { 0 }
     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value $value -Type DWord
-    return ("Fast Startup {0} (wirkt nach Neustart)." -f $(if ($Mode -eq 'On') { 'aktiviert' } else { 'deaktiviert' }))
+    return ("Fast Startup {0} (takes effect after restart)." -f $(if ($Mode -eq 'On') { 'enabled' } else { 'disabled' }))
 }
 
 function Set-PerformanceService {
@@ -166,11 +166,11 @@ function Set-PerformanceService {
     if ($Mode -eq 'On') {
         Set-Service -Name $Service -StartupType Automatic
         Start-Service -Name $Service
-        return ("Dienst {0} gestartet (Autostart)." -f $Service)
+        return ("Service {0} started (automatic start)." -f $Service)
     } else {
         Stop-Service -Name $Service -Force
         Set-Service -Name $Service -StartupType Manual
-        return ("Dienst {0} gestoppt (manualer Start)." -f $Service)
+        return ("Service {0} stopped (manual start)." -f $Service)
     }
 }
 

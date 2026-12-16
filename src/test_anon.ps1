@@ -10,6 +10,7 @@ Add-AnonValue -Value 'TS1' -Prefix 'HOST'
 Add-AnonValue -Value 'BARTENDER' -Prefix 'APP'
 Add-AnonValue -Value 'Datastore' -Prefix 'DB'
 Add-AnonValue -Value 'BtSubStrings' -Prefix 'DB'
+Add-AnonValue -Value 'AD' -Prefix 'DOMAIN'
 
 $sample = @"
 Anmeldeserver: \\DC01
@@ -33,6 +34,14 @@ Produkt-ID: 00429-80522-16734-AA818
 Thumbprint: 14C58DAF4F969DAEF5D0FECEA1FEB6988A596048
 Bericht-ID: 7bb142d2-9c92-4367-96c2-89c4e144849f
 Lokale Administratoren: 2 (WORKGROUP\Administrator, WORKGROUP\Guest)
+Gruppe: AD\jsmith
+ID: SQL-MEM-BARTENDER / Datei: SQL_Backups_BARTENDER.txt
+missing index/2/[Datastore].[dbo].[BtSubStrings]
+optimize for ad hoc workloads|0
+Deep: AD replication & hygiene
+NtpServer: time.windows.com,0x8 und intern.firma.local,0x9
+Process: Licensing.Service und BtSystem.Service
+Fix2: Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\RDP-Tcp' -Name KeepAliveEnable -Value 1
 rdp-tcp#69        sebastian.meyer     26  Aktiv
 "@
 
@@ -41,7 +50,7 @@ Write-Host '--- Anonymisierter Text ---'
 Write-Host $out
 Write-Host ''
 Write-Host '--- Luecken-Check (alles muss False sein) ---'
-foreach ($pat in @('DC01','ts1','sebastian','699525509','92 f2','92:F2','BARTENDER','Datastore','BtSubStrings','WORKGROUP','172\.16\.1\.25','TESTSERIAL','00429','14C58DAF','7bb142d2','ADMINI~')) {
+foreach ($pat in @('DC01','ts1','sebastian','699525509','92 f2','92:F2','BARTENDER','Datastore','BtSubStrings','WORKGROUP','172\.16\.1\.25','TESTSERIAL','00429','14C58DAF','7bb142d2','ADMINI~','jsmith','intern\.firma','AD replication')) {
     $hit = $out -match $pat
     Write-Host ('  {0,-28}: {1}' -f "'$pat'", $hit)
 }
@@ -63,6 +72,13 @@ Write-Host ('  {0,-30}: {1}' -f 'Pseudonyme vorhanden', ($out -match 'HOST-0|USE
 Write-Host ('  {0,-30}: {1}' -f 'PROD-/THUMB-/REPORT-Pseudonym', ($out -match 'PROD-0|THUMB-0|REPORT-0'))
 Write-Host ('  {0,-30}: {1}' -f 'Loopback bleibt', ($out -match '127\.0\.0\.1'))
 Write-Host ('  {0,-30}: {1}' -f 'Well-known SID bleibt', ($out -match 'S-1-5-32-544'))
+Write-Host ('  {0,-30}: {1}' -f '"ad hoc" bleibt', ($out -match 'optimize for ad hoc workloads'))
+Write-Host ('  {0,-30}: {1}' -f 'time.windows.com bleibt', ($out -match 'time\.windows\.com'))
+Write-Host ('  {0,-30}: {1}' -f 'Licensing.Service bleibt', ($out -match 'Licensing\.Service'))
+Write-Host ('  {0,-30}: {1}' -f 'SQL-MEM-APP-01 (ID ersetzt)', ($out -match 'SQL-MEM-APP-01'))
+Write-Host ('  {0,-30}: {1}' -f 'SQL_Backups_APP-01.txt ersetzt', ($out -match 'SQL_Backups_APP-01\.txt'))
+Write-Host ('  {0,-30}: {1}' -f 'Quotierter Pfad unversehrt', ($out -match "Terminal Server\\RDP-Tcp"))
+Write-Host ('  {0,-30}: {1}' -f 'Quot. Pfad-Gesamt unversehrt', ($out -match "'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\RDP-Tcp' -Name KeepAliveEnable"))
 
 Write-Host ''
 Write-Host '--- Kuerzung an Token-Grenzen (Cut-AtToken) ---'

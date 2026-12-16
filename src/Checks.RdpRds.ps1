@@ -40,7 +40,7 @@ function Test-RdpBasics {
 
     # Sicherheitsebene
     $secLayer = Get-RegValue $rdpKey 'SecurityLayer' 1
-    $secNames = @{ '0' = 'RDP security layer (encrypted, no TLS)'; '1' = 'Negotiate (TLS bevorzugt)'; '2' = 'TLS enforced' }
+    $secNames = @{ '0' = 'RDP security layer (encrypted, no TLS)'; '1' = 'Negotiate (TLS preferred)'; '2' = 'TLS enforced' }
     if ($secLayer -eq 0) {
         Add-Finding -Category 'RDP' -Id 'RDP-004' -Severity 'MEDIUM' `
             -Title "RDP-Sicherheitsebene: $($secNames['0'])" `
@@ -53,7 +53,7 @@ function Test-RdpBasics {
 
     # Verschluesselungsstufe
     $minEnc = Get-RegValue $rdpKey 'MinEncryptionLevel' 1
-    $encNames = @{ '1' = 'Low (client->server only)'; '2' = 'Clientkompatibel (Standard)'; '3' = 'Hoch (128-Bit)'; '4' = 'FIPS-kompatibel' }
+    $encNames = @{ '1' = 'Low (client->server only)'; '2' = 'Client compatible (default)'; '3' = 'Hoch (128-Bit)'; '4' = 'FIPS-kompatibel' }
     if ($minEnc -le 1) {
         Add-Finding -Category 'RDP' -Id 'RDP-005' -Severity 'MEDIUM' `
             -Title "RDP-Verschluesselung: $($encNames[[string]$minEnc])" `
@@ -206,7 +206,7 @@ function Test-RdsRoles {
 
     $names = ($rdsRoles | ForEach-Object { $_.Name }) -join ', '
     Add-Finding -Category 'RDS' -Id 'RDS-ROLE-001' -Severity 'INFO' `
-        -Title ("RDS-Rollen installiert: {0}" -f ($rdsRoles.Count)) `
+        -Title ("RDS roles installed: {0}" -f ($rdsRoles.Count)) `
         -Evidence $names | Out-Null
 
     # Lizenzierung
@@ -217,7 +217,7 @@ function Test-RdsRoles {
             -Recommendation 'Check available licenses (CALs) and the issuance mode (per user/per device).' | Out-Null
     } elseif ($rdsRoles | Where-Object { $_.Name -eq 'RDS-RD-Server' }) {
         Add-Finding -Category 'RDS' -Id 'RDS-LIC-001' -Severity 'MEDIUM' `
-            -Title 'RDS-Sitzungshost OHNE Lizenzserver konfiguriert' `
+            -Title 'RDS session host configured WITHOUT a license server' `
             -Recommendation 'Install/assign an RDS license server. Without licenses the grace period (120 days) expires, after that no more logons.' | Out-Null
     }
 
@@ -303,7 +303,7 @@ function Test-RdpUserRights {
                 $sids = $Matches[1].Trim()
                 Save-Raw -Name 'RDP_LogonRight' -Content ("SeRemoteInteractiveLogonRight = $sids") -SubDir 'Commands' | Out-Null
                 Add-Finding -Category 'RDP' -Id 'RDP-RIGHT-001' -Severity 'INFO' `
-                    -Title 'RDP Logon Rights (SeRemoteInteractiveLogonRight) erfasst' `
+                    -Title 'RDP logon rights (SeRemoteInteractiveLogonRight) collected' `
                     -Evidence ("SIDs: {0}" -f (Trunc $sids 400)) `
                     -Recommendation 'Check that only Administrators/Remote Desktop Users have the right.' | Out-Null
             }

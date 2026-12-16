@@ -149,7 +149,10 @@ function Start-LuxLensAnalysis {
     $zipPath = $null
     if ($Zip) {
         Write-Log 'Creating ZIP archive ...' 'INFO'
-        $zipPath = Join-Path $OutputPath ("{0}_{1}.zip" -f $env:COMPUTERNAME, $stamp)
+        # Bei -Anonymize auch den Dateinamen neutral halten (sonst steht der
+        # Klarmen-Hostname im Dateinamen des KI-Archivs)
+        $zipName = if ($Anonymize) { ("LuxLens_AI-Data_{0}.zip" -f $stamp) } else { ("{0}_{1}.zip" -f $env:COMPUTERNAME, $stamp) }
+        $zipPath = Join-Path $OutputPath $zipName
         try {
             # ZIP schlank halten (Rohdaten > 2 MB weglassen); bei -Anonymize alle
             # Textinhalte vor dem Packen pseudonymisieren (DSGVO)
@@ -164,6 +167,7 @@ function Start-LuxLensAnalysis {
             Get-ChildItem -Path $outDir -Recurse -File | Where-Object { $_.Length -lt 2MB } | ForEach-Object {
                 $rel = $_.FullName.Substring($outDir.Length).TrimStart('\', '/')
                 if ($stage) {
+                    $rel = Protect-PrivacyText -Text $rel
                     $dst = Join-Path $stage $rel
                     Protect-PrivacyFile -SourcePath $_.FullName -DestinationPath $dst
                     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipObj, $dst, $rel) | Out-Null

@@ -54,7 +54,7 @@ function Test-DiskHealth {
                     -Recommendation 'Replace the disk (SMART reports errors), verify backups.' | Out-Null
             } else {
                 Add-Finding -Category 'Storage' -Id 'STO-PD-001' -Severity 'OK' `
-                    -Title ("Physical Disks gesund: {0}" -f $pd.Count) | Out-Null
+                    -Title ("Physical disks healthy: {0}" -f $pd.Count) | Out-Null
             }
         }
     } catch {
@@ -81,7 +81,7 @@ function Test-NtfsDirty {
     }
     if ($clean.Count -gt 0) {
         Add-Finding -Category 'Storage' -Id 'STO-NTFS-000' -Severity 'OK' `
-            -Title ("NTFS State sauber (kein Dirty-Bit): {0}" -f ($clean -join ', ')) | Out-Null
+            -Title ("NTFS state clean (no dirty bit): {0}" -f ($clean -join ', ')) | Out-Null
     }
 }
 

@@ -163,7 +163,7 @@ function Test-Pagefile {
     if ($cs.AutomaticManagedPagefile) {
         Add-Finding -Category 'System' -Id 'SYS-PAGE-001' -Severity 'INFO' `
             -Title 'Virtual memory is managed automatically' `
-            -Detail ("RAM gesamt: {0} GB" -f $script:Ctx.TotalRAM_GB) `
+            -Detail ("Total RAM: {0} GB" -f $script:Ctx.TotalRAM_GB) `
             -Recommendation 'On SQL servers/RDS hosts size the pagefile manually (recommended: RAM size or fixed size) and ensure dump capability.' | Out-Null
     } else {
         $pf = @(Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue)
@@ -257,16 +257,16 @@ function Test-TimeSync {
     } elseif ($src -eq 'NTP' -and $script:Ctx.IsDomainController) {
         Add-Finding -Category 'System' -Id 'SYS-TIME-002' -Severity 'INFO' `
             -Title 'Time synchronization: external NTP source (PDC emulator?)' `
-            -Evidence ("Type: {0} | Letzte Sync: {1}" -f $src, $lastSync) `
+            -Evidence ("Type: {0} | Last sync: {1}" -f $src, $lastSync) `
             -Recommendation 'Only the PDC emulator should use NTP (external), all other DCs/clients NT5DS.' | Out-Null
     } elseif ($src -eq 'NT5DS' -and $script:Ctx.IsDomainController -and -not $script:CtxQuick) {
         Add-Finding -Category 'System' -Id 'SYS-TIME-002' -Severity 'INFO' `
             -Title 'Time synchronization: NT5DS (domain hierarchy)' `
-            -Evidence ("Letzte Sync: {0}" -f $lastSync) | Out-Null
+            -Evidence ("Last sync: {0}" -f $lastSync) | Out-Null
     } else {
         Add-Finding -Category 'System' -Id 'SYS-TIME-001' -Severity 'OK' `
             -Title ("Time synchronization active (Type: {0})" -f $src) `
-            -Evidence ("Letzte Sync: {0}" -f $lastSync) | Out-Null
+            -Evidence ("Last sync: {0}" -f $lastSync) | Out-Null
     }
 
     # Zeitabweichung gegen DC/Quelle pruefen

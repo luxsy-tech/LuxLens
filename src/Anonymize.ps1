@@ -102,6 +102,17 @@ function New-Anonymizer {
                         if ($n -and $n -notin @('master', 'model', 'msdb', 'tempdb')) {
                             Add-AnonValue -Value $n -Prefix 'DB'
                             Add-AnonValue -Value $n.ToLower() -Prefix 'DB'
+                            # Tabellennamen des Kundenschemas (z.B. BtSubStrings)
+                            try {
+                                $safe = $n -replace '\]', ']]'
+                                $t = Invoke-SqlQuery -InstanceName $i.Name -Query ("SET NOCOUNT ON; SELECT TOP 200 name FROM [{0}].sys.tables" -f $safe) -TimeoutSec 30
+                                if ($t -and $t.Ok) {
+                                    foreach ($tn in $t.Data) {
+                                        $tn = ([string]$tn).Trim()
+                                        if ($tn) { Add-AnonValue -Value $tn -Prefix 'DB' }
+                                    }
+                                }
+                            } catch { }
                         }
                     }
                 }
@@ -112,16 +123,49 @@ function New-Anonymizer {
     return $script:AnonMap
 }
 
+function ConvertTo-PseudoPart {
+    # Ein Teil eines DOMAENE\Benutzer-Paares: nur echte Werte ersetzen,
+    # Pfade, Pseudonyme und Strukturteile bleiben erhalten
+    param([string]$Part, [string]$Prefix)
+    if (-not $Part) { return $Part }
+    $pseudo = '(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB|PROD|THUMB|REPORT)-\d+'
+    if ($Part -match ('^' + $pseudo + '$')) { return $Part }
+    if ($Part -match $pseudo) { return $Part }   # Pfadsegment mit bereits ersetzen Namen
+    if ($script:AnonPathWords -contains $Part) { return $Part }
+    foreach ($w in @($script:AnonPathPrefixes)) {
+        if ($Part.StartsWith($w, [StringComparison]::OrdinalIgnoreCase)) { return $Part }
+    }
+    foreach ($k in @($script:AnonMap.Keys)) {
+        if ($k -and $k.Equals($Part, [StringComparison]::OrdinalIgnoreCase)) { return [string]$script:AnonMap[$k] }
+    }
+    $script:AnonMap[$Part] = (New-AnonName -Prefix $Prefix)
+    return [string]$script:AnonMap[$Part]
+}
+
 function Protect-PrivacyText {
     param([string]$Text)
     if (-not $Text) { return $Text }
     if (-not $script:AnonMap) { $script:AnonMap = @{} }
 
+    # 0) Feste Wortgruppen schuetzen - sie duerfen nicht in Einzelteile zerfallen,
+    #    wenn ein Map-Schluessel (z.B. die Domae "AD") mittendrin vorkommt
+    $script:AnonPhraseMap = @{}
+    $phraseNo = 0
+    foreach ($ph in @('ad hoc', 'in vitro', 'de facto', 'per se', 'vice versa')) {
+        $key = "~~LXQ$phraseNo~~"
+        $phraseNo = 1 + $phraseNo
+        $script:AnonPhraseMap[$key] = $ph
+        $Text = [regex]::Replace($Text, ('(?i)\b' + [regex]::Escape($ph) + '\b'), $key)
+    }
+
     # 1) Explizite Werte - wortbegrenzt und gross/klein-unabhaengig,
-    #    damit "TS1" auch "ts1" und "Administrator" nicht "Administratoren" zerstoert
+    #    damit "TS1" auch "ts1" und "Administrator" nicht "Administratoren" zerstoert.
+    #    Bindestrich/Unterstrich gelten NICHT als Wortgrenze: sonst bleiben Werte in
+    #    IDs und Dateinamen ("SQL-MEM-BARTENDER", "SQL_Backups_BARTENDER.txt")
+    #    unersetzte stehen - das waere ein DSGVO-Leck.
     foreach ($k in @($script:AnonMap.Keys | Sort-Object { $_.Length } -Descending)) {
         if ($k -and $k.Length -ge 2) {
-            $pattern = '(?<![A-Za-z0-9_-])' + [regex]::Escape($k) + '(?![A-Za-z0-9_-])'
+            $pattern = '(?<![A-Za-z0-9])' + [regex]::Escape($k) + '(?![A-Za-z0-9])'
             $Text = [regex]::Replace($Text, $pattern, [string]$script:AnonMap[$k], 'IgnoreCase')
         }
     }
@@ -129,6 +173,16 @@ function Protect-PrivacyText {
     # 2) Pfade schuetzen (Registry-/Dateipfade duerfen nicht in DOMAENE\Benutzer zerlegt werden)
     $script:AnonPathMap = @{}
     $script:AnonPathCount = 0
+    # 2c) Quotierte Pfade in Fix-Befehlen zuerst (duerfen Leerzeichen enthalten)
+    foreach ($q in @("'", '"')) {
+        $Text = [regex]::Replace($Text, ([regex]::Escape($q) + '((?:[A-Za-z]:\\|HK[A-Za-z]{2,4}:\\|HKEY_[A-Z_]+\\)[^' + [regex]::Escape($q) + ']*)' + [regex]::Escape($q)), {
+            param($m)
+            $key = "~~LXP$($script:AnonPathCount)~~"
+            $script:AnonPathCount = 1 + $script:AnonPathCount
+            $script:AnonPathMap[$key] = $m.Value
+            $key
+        })
+    }
     # 2a) Dateipfade mit Erweiterung (duerfen Leerzeichen enthalten)
     $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:\\[^\r\n"''<>|]*?\.(exe|dll|sys|log|txt|ini|dat|json|xml|ps1|cfg|config|msi|msu|cab|vbs|bat|cmd|evt|etl|dmp|md|edb|old|bak)\b', {
         param($m)
@@ -230,25 +284,47 @@ function Protect-PrivacyText {
         ($m.Groups[1].Value + $script:AnonMap[$u])
     })
 
-    # DOMAENE\Benutzer-Muster (Pfade sind bereits geschuetzt)
-    $pathWords = @('x86', 'Files', 'Program', 'Windows', 'Users', 'System', 'SAP', 'Microsoft', 'NTDS', 'MSSQL', 'Common', 'Source', 'Recovery', 'Current', 'One', 'Business', 'Data', 'Bin', 'Log', 'Logs', 'Temp', 'Setup', 'Install', 'Shared', 'System32')
+    # SQL-Objektnamen in Katalogreferenzen (Kundenschema: [DB-01].[dbo].[BtSubStrings])
+    $Text = [regex]::Replace($Text, '(\[DB-\d+\]\.\[dbo\]\.\[)([A-Za-z0-9_#@$-]+)(\])', {
+        param($m)
+        $t = $m.Groups[2].Value
+        if (-not $script:AnonMap.ContainsKey($t)) { $script:AnonMap[$t] = (New-AnonName -Prefix 'DB') }
+        ($m.Groups[1].Value + [string]$script:AnonMap[$t] + $m.Groups[3].Value)
+    })
+
+    # DOMAENE\Benutzer-Muster (Pfade sind bereits geschuetzt) - jeder Teil fuer
+    # sich betrachtet: so bleiben Pfade/Pseudonyme intakt, aber echte Werte
+    # (auch reine Benutzernamen neben einer bereits ersetzen Domae) werden erfasst
+    $script:AnonPathWords = @('x86', 'Files', 'Program', 'Windows', 'Users', 'System', 'SAP', 'Microsoft', 'NTDS', 'MSSQL', 'Common', 'Source', 'Recovery', 'Current', 'One', 'Business', 'Data', 'Bin', 'Log', 'Logs', 'Temp', 'Setup', 'Install', 'Shared', 'System32', 'Server', 'Client', 'Terminal', 'Licensing', 'Framework', 'Policies', 'Software', 'Classes', 'Control', 'Parameters', 'Services', 'Run', 'RunOnce', 'Explorer', 'Shell', 'AppData', 'Local', 'Roaming', 'ProgramData', 'Wow6432Node', 'CurrentVersion', 'NT', 'NDP', 'NET', 'Full', 'v2', 'v3', 'v4', 'v2.0', 'v3.0', 'v3.5', 'v4.0', 'v4.5', 'v4.6', 'v4.7', 'v4.8', 'Netlogon', 'SYSVOL', 'Synchronization', 'SynchronizeTime', 'RawExports', 'DeepScan', 'Commands', 'EventLogs', 'Timeline', 'SQL', 'Public', 'Default', 'Benutzer', 'Jeder', 'Everyone', 'Administratoren', 'Administrators', 'Domänen-Admins', 'Domänenbenutzer')
+    $script:AnonPathPrefixes = @('MSSQL', 'SQLAgent', 'CurrentControlSet', 'CurrentVersion', 'ProgramFiles', 'SysWOW64', 'System32', 'Wow6432Node', 'HarddiskVolume', 'ProgramData', 'NETLOGON', 'SYSVOL', 'AppData', 'Synchronization', 'Domänen', 'Administratoren', 'Administrators')
     $Text = [regex]::Replace($Text, '\b([\w.-]+)\\([\w.$-]+)\b', {
         param($m)
-        $dom = $m.Groups[1].Value; $usr = $m.Groups[2].Value
         # Bestandteile echter Pfade ("\Microsoft\Office\...", "\Device\HarddiskVolume2")
         # bleiben strukturell - personenbezogene Segmente setzen spaeter die
         # Pfad-Segmente-Sauberung (Schritt 4) bzw. das Punkt-Namen-Muster
         if ($m.Index -gt 0 -and $Text[$m.Index - 1] -eq [char]'\') { return $m.Value }
-        if ($pathWords -contains $dom -or $pathWords -contains $usr) { return $m.Value }
-        if ($dom -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$' -or $usr -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$') { return $m.Value }
-        if (-not $script:AnonMap.ContainsKey($dom)) { $script:AnonMap[$dom] = (New-AnonName -Prefix 'DOMAIN') }
-        if (-not $script:AnonMap.ContainsKey($usr)) { $script:AnonMap[$usr] = (New-AnonName -Prefix 'USER') }
-        ('{0}\{1}' -f $script:AnonMap[$dom], $script:AnonMap[$usr])
+        $domOut = ConvertTo-PseudoPart -Part $m.Groups[1].Value -Prefix 'DOMAIN'
+        $usrOut = ConvertTo-PseudoPart -Part $m.Groups[2].Value -Prefix 'USER'
+        if ($domOut -eq $m.Groups[1].Value -and $usrOut -eq $m.Groups[2].Value) { return $m.Value }
+        ('{0}\{1}' -f $domOut, $usrOut)
     })
 
-    # Namen mit Punkt (z.B. "sebastian.meyer") - NICHT bei Dateiendungen/SQL-Katalognamen
-    $extBlacklist = @('exe', 'dll', 'sys', 'log', 'txt', 'md', 'json', 'xml', 'ini', 'cfg', 'config', 'ps1', 'msi', 'msu', 'cab', 'vbs', 'bat', 'cmd', 'evt', 'etl', 'dmp', 'edb', 'old', 'bak', 'dat', 'drv', 'com', 'vxd', 'ocx', 'tlb', 'net', 'org', 'gov', 'edu', 'sys', 'dbo', 'msdb', 'master', 'model', 'tempdb', 'local', 'lan', 'srv', 'inc')
-    $Text = [regex]::Replace($Text, '\b([A-Za-z][A-Za-z0-9_-]{1,30})\.([A-Za-z][A-Za-z0-9_-]{1,30})\b', {
+    # Vollqualifizierte Hostnamen (>= 2 Punkte), bekannte Internet-Domains bleiben.
+    # ZUERST, damit z.B. "time.windows.com" nicht vom Punkt-Namen-Muster in
+    # "USER-xx.com" zerlegt wird
+    $keep = @('microsoft.com', 'dotnet.microsoft.com', 'windows.com', 'github.com', 'nuget.org', 'sap.com', 'windowsupdate.com', 'msftconnecttest.com', 'qemu.org')
+    $Text = [regex]::Replace($Text, '\b([\w-]+\.){2,}[A-Za-z]{2,}\b', {
+        param($m)
+        $v = $m.Value
+        foreach ($k in $keep) { if ($v.ToLower().EndsWith($k)) { return $v } }
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'HOST') }
+        $script:AnonMap[$v]
+    })
+
+    # Namen mit Punkt (z.B. "sebastian.meyer") - NICHT bei Dateiendungen/SQL-Katalognamen,
+    # nicht bei Bestandteilen von FQDNs (die bleiben fuer die FQDN-Regel/Keep-Liste)
+    $extBlacklist = @('exe', 'dll', 'sys', 'log', 'txt', 'md', 'json', 'xml', 'ini', 'cfg', 'config', 'ps1', 'msi', 'msu', 'cab', 'vbs', 'bat', 'cmd', 'evt', 'etl', 'dmp', 'edb', 'old', 'bak', 'dat', 'drv', 'com', 'vxd', 'ocx', 'tlb', 'net', 'org', 'gov', 'edu', 'sys', 'dbo', 'msdb', 'master', 'model', 'tempdb', 'local', 'lan', 'srv', 'inc', 'service', 'server', 'svc', 'host', 'provider', 'manager', 'client', 'helper', 'monitor', 'agent', 'app', 'api', 'sdk', 'console', 'core', 'tool', 'tools')
+    $Text = [regex]::Replace($Text, '\b([A-Za-z][A-Za-z0-9_-]{1,30})\.([A-Za-z][A-Za-z0-9_-]{1,30})\b(?!\.[A-Za-z0-9_-])', {
         param($m)
         $a = $m.Groups[1].Value; $b = $m.Groups[2].Value
         if ($extBlacklist -contains $b.ToLower()) { return $m.Value }
@@ -258,16 +334,6 @@ function Protect-PrivacyText {
         $key = ('{0}.{1}' -f $a, $b)
         if (-not $script:AnonMap.ContainsKey($key)) { $script:AnonMap[$key] = (New-AnonName -Prefix 'USER') }
         $script:AnonMap[$key]
-    })
-
-    # Vollqualifizierte Hostnamen (>= 2 Punkte), bekannte Internet-Domains bleiben
-    $keep = @('microsoft.com', 'dotnet.microsoft.com', 'windows.com', 'github.com', 'nuget.org', 'sap.com', 'windowsupdate.com', 'msftconnecttest.com', 'qemu.org')
-    $Text = [regex]::Replace($Text, '\b([\w-]+\.){2,}[A-Za-z]{2,}\b', {
-        param($m)
-        $v = $m.Value
-        foreach ($k in $keep) { if ($v.ToLower().EndsWith($k)) { return $v } }
-        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'HOST') }
-        $script:AnonMap[$v]
     })
 
     # 4) Pfade wiederherstellen - personenbezogene Segmente (Benutzerprofile,
@@ -308,6 +374,12 @@ function Protect-PrivacyText {
         if ($Text.Contains($key)) { $Text = $Text.Replace($key, $p) }
     }
     $script:AnonPathMap = @{}
+
+    # 5) Geschuetzte Wortgruppen wiederherstellen
+    foreach ($key in @($script:AnonPhraseMap.Keys)) {
+        if ($Text.Contains($key)) { $Text = $Text.Replace($key, [string]$script:AnonPhraseMap[$key]) }
+    }
+    $script:AnonPhraseMap = @{}
 
     return $Text
 }

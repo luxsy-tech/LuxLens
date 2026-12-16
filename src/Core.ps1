@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.4.3'
+$script:ToolVersion  = '1.4.4'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
@@ -557,7 +557,7 @@ function Write-AiReport {
     [void]$sb.AppendLine(('| Total RAM | {0} GB |' -f $c.TotalRAM_GB))
     [void]$sb.AppendLine(('| Time Zone | {0} |' -f $c.TimeZone))
     [void]$sb.AppendLine(('| IP Addresses | {0} |' -f ($c.IPAddresses -join ', ')))
-    [void]$sb.AppendLine(('| Administrator Mode | {0} |' -f $c.IsAdmin))
+    [void]$sb.AppendLine(('| Running elevated (admin) | {0} |' -f $c.IsAdmin))
     [void]$sb.AppendLine(('| PowerShell | {0} |' -f $c.PSVersion))
     [void]$sb.AppendLine(('| Analysis Created | {0} |' -f $c.AnalyzedAt))
     [void]$sb.AppendLine('')
@@ -600,7 +600,7 @@ function Write-AiReport {
         foreach ($f in @($sorted | Where-Object { $_.Category -eq $cat })) {
             $detailText = $f.Detail
             if ($f.Evidence) {
-                if ($detailText) { $detailText += '<br/>**Beweis:** ' } else { $detailText = '**Beweis:** ' }
+                if ($detailText) { $detailText += '<br/>**Evidence:** ' } else { $detailText = '**Evidence:** ' }
                 $detailText += $f.Evidence
             }
             if (-not $detailText) { $detailText = '-' }

@@ -74,14 +74,14 @@ function Test-SqlInstanceBasics {
         } elseif ($svc) {
             Add-Finding -Category 'SQLServer' -Id ("SQL-SVC-{0}" -f ($name -replace '\W','_')) -Severity 'OK' `
                 -Title ("SQL Server service running: {0}" -f $svcName) `
-                -Evidence ("Starttyp: {0}" -f $svc.StartType) | Out-Null
+                -Evidence ("Start type: {0}" -f $svc.StartType) | Out-Null
         }
 
         $agent = Get-Service -Name $agentName -ErrorAction SilentlyContinue
         if ($agent) {
             if ($agent.Status -ne 'Running') {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-AGENT-{0}" -f ($name -replace '\W','_')) -Severity 'MEDIUM' `
-                    -Title ("SQL Server Agent gestoppt: {0}" -f $agentName) `
+                    -Title ("SQL Server Agent stopped: {0}" -f $agentName) `
                     -Recommendation 'Start SQL Agent if maintenance plans/backups run via jobs.' `
                     -FixCommands @(("Start-Service -Name '{0}'" -f $agentName)) | Out-Null
             } else {
@@ -107,7 +107,7 @@ function Test-SqlInstanceBasics {
                 -Title ("SQL Server TCP/IP active (port {0}, instance {1})" -f $portText, $name) | Out-Null
             if ($dynPort -and -not $tcpPort) {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-TCPDYN-{0}" -f ($name -replace '\W','_')) -Severity 'MEDIUM' `
-                    -Title ("Instanz {0} nutzt dynamische Ports" -f $name) `
+                    -Title ("Instance {0} uses dynamic ports" -f $name) `
                     -Detail ("TcpDynamicPorts = {0}" -f $dynPort) `
                     -Recommendation 'Configure a fixed port - dynamic ports change after restarts and break connections.' | Out-Null
             }

@@ -128,7 +128,7 @@ function Test-SmbSettings {
         if (-not $cfg.RequireSecuritySignature) {
             Add-Finding -Category 'Network' -Id 'NET-SMBSIGN' -Severity 'MEDIUM' `
                 -Title 'SMB signing is not enforced' `
-                -Recommendation 'RequireSecuritySignature aktivieren (Schutz vor SMB-Relay/Man-in-the-Middle).' `
+                -Recommendation 'Enable RequireSecuritySignature (protection against SMB relay/man-in-the-middle).' `
                 -FixCommands @('Set-SmbServerConfiguration -RequireSecuritySignature $true -Force') | Out-Null
         } else {
             Add-Finding -Category 'Network' -Id 'NET-SMBSIGN' -Severity 'OK' -Title 'SMB-Signierung wird erzwungen' | Out-Null

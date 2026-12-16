@@ -42,14 +42,17 @@ function Get-SapEnvironment {
     }
     if ($env.Products.Count -gt 0) { $env.Detected = $true }
 
-    # Typische Verzeichnisse
+    # Typische Verzeichnisse - String-Verkettung statt Join-Path: Join-Path
+    # validiert Laufwerke und liefert bei fehlendem Laufwerk (z.B. "E:") $null,
+    # was dann als LiteralPath-Bindungsfehler den Check abbricht
     $candidates = @()
     foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, 'C:\', 'D:\', 'E:\')) {
         if (-not $base) { continue }
-        $sapRoot = Join-Path $base 'SAP'
-        if (Test-Path -LiteralPath $sapRoot) { $candidates += $sapRoot }
-        $b1Root = Join-Path $base 'Program Files (x86)\SAP'
-        if (Test-Path -LiteralPath $b1Root) { $candidates += $b1Root }
+        $b = ([string]$base).TrimEnd('\')
+        $sapRoot = ('{0}\SAP' -f $b)
+        if ($sapRoot -and (Test-Path -LiteralPath $sapRoot)) { $candidates += $sapRoot }
+        $b1Root = ('{0}\Program Files (x86)\SAP' -f $b)
+        if ($b1Root -and (Test-Path -LiteralPath $b1Root)) { $candidates += $b1Root }
     }
     foreach ($p in @('C:\Program Files (x86)\SAP', 'C:\Program Files\SAP', 'C:\ProgramData\SAP')) {
         if (Test-Path -LiteralPath $p) { $candidates += $p }
@@ -350,7 +353,7 @@ function Invoke-SapChecks {
                 -Detail ("Checked: services, registry, directories under {0}" -f (($e.InstallPaths | Select-Object -First 5) -join ', ')) | Out-Null
         } else {
             Add-Finding -Category 'SAP' -Id 'SAP-DETECT' -Severity 'INFO' `
-                -Title 'SAP-Installation erkannt' `
+                -Title 'SAP installation detected' `
                 -Evidence ("Pfade: {0} | Dienste: {1}" -f (($e.InstallPaths | Select-Object -First 5) -join '; '), (($e.Services | ForEach-Object { $_.Name }) -join ', ')) | Out-Null
         }
     }

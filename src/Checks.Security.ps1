@@ -80,7 +80,7 @@ function Test-Uac {
             -Recommendation 'Aufforderung aktivieren (Wert 2 = "Sicherheitsabfrage").' | Out-Null
     } else {
         Add-Finding -Category 'Security' -Id 'SEC-UAC-001' -Severity 'OK' `
-            -Title ("UAC aktiv (EnableLUA={0}, ConsentPrompt={1})" -f $enableLUA, $consent) | Out-Null
+            -Title ("UAC active (EnableLUA={0}, ConsentPrompt={1})" -f $enableLUA, $consent) | Out-Null
     }
 }
 

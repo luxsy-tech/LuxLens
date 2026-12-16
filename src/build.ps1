@@ -19,6 +19,7 @@ $parts = @(
     'Checks.Security.ps1',
     'Checks.TasksServices.ps1',
     'Runner.ps1',
+    'Anonymize.ps1',
     'Performance.ps1',
     'Checks.DeepSystem.ps1',
     'Checks.DeepNetwork.ps1',

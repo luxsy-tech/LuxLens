@@ -63,6 +63,13 @@ Work as follows:
    `dcdiag`, `repadmin`, SQL/SAP logs …). Step 5 of the prompt tells you exactly which data
    the AI still needs.
 
+> **Data protection (GDPR):** With the option **„Anonymize data for the AI (GDPR)"** (enabled by
+> default) the AI log and the ZIP package are pseudonymized before they leave the tool: host
+> names, user names, domains, IP/MAC addresses, e-mail addresses and serial numbers become
+> consistent pseudonyms (HOST-01, USER-01, DOMAIN-01, IP-01 …). Relationships between findings
+> stay intact, but no real customer data is included. The local report (`LuxLens_Report.md`)
+> remains complete for the administrator.
+
 ## Requirements
 
 - Windows 10/11 or Server 2016+ · PowerShell 5.1 (included)

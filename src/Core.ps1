@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.2.1'
+$script:ToolVersion  = '1.3.0'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 

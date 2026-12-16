@@ -62,6 +62,7 @@ param(
     [switch]$Zip,
     [switch]$NoOpen,
     [switch]$Deep,
+    [switch]$Anonymize,
 
     # Interne Parameter (Live-Datenuebergabe an die grafische Oberflaeche)
     [string]$LiveLogPath,

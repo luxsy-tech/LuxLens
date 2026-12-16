@@ -758,7 +758,7 @@ function Show-LuxLensGui {
     $leftScroll.Padding = New-Object System.Windows.Forms.Padding(2)
     $layoutMain.Controls.Add($leftScroll, 0, 0)
 
-    $grpScope = New-GuiGroup 'Check Areas' 314 306 2 2
+    $grpScope = New-GuiGroup 'Check Areas' 314 286 2 2
     $leftScroll.Controls.Add($grpScope)
 
     $chkAll = New-Object System.Windows.Forms.CheckBox
@@ -801,7 +801,7 @@ function Show-LuxLensGui {
                 $script:GuiState.Controls.chkAll.Checked = $false
             }
         })
-        $y += 25
+        $y += 23
     }
 
     $chkAll.Add_CheckedChanged({
@@ -814,7 +814,7 @@ function Show-LuxLensGui {
         }
     })
 
-    $grpOpt = New-GuiGroup 'Options' 314 166 2 312
+    $grpOpt = New-GuiGroup 'Options' 314 192 2 292
     $leftScroll.Controls.Add($grpOpt)
 
     $lblEv = New-Object System.Windows.Forms.Label
@@ -866,21 +866,29 @@ function Show-LuxLensGui {
     $chkDeep.Checked = $false
     $grpOpt.Controls.Add($chkDeep)
 
+    $chkAnon = New-Object System.Windows.Forms.CheckBox
+    $chkAnon.Text = 'Anonymize data for the AI (GDPR)'
+    $chkAnon.UseMnemonic = $false
+    $chkAnon.Location = New-Object System.Drawing.Point(14, 158)
+    $chkAnon.Size = New-Object System.Drawing.Size(288, 22)
+    $chkAnon.Checked = $true
+    $grpOpt.Controls.Add($chkAnon)
+
     $btnStart = New-GuiButton 'Start Analysis' 314 50 'Primary'
-    $btnStart.Location = New-Object System.Drawing.Point(2, 486)
+    $btnStart.Location = New-Object System.Drawing.Point(2, 490)
     $btnStart.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11.5)
     $leftScroll.Controls.Add($btnStart)
 
     $btnCancel = New-GuiButton 'Cancel Running Analysis' 314 32 'Danger'
-    $btnCancel.Location = New-Object System.Drawing.Point(2, 540)
+    $btnCancel.Location = New-Object System.Drawing.Point(2, 544)
     Set-ButtonEnabled $btnCancel $false 'Danger'
     $leftScroll.Controls.Add($btnCancel)
 
-    $grpInfo = New-GuiGroup 'System Info' 314 158 2 580
+    $grpInfo = New-GuiGroup 'System Info' 314 140 2 580
     $leftScroll.Controls.Add($grpInfo)
     $lblSysInfo = New-Object System.Windows.Forms.Label
     $lblSysInfo.Location = New-Object System.Drawing.Point(12, 22)
-    $lblSysInfo.Size = New-Object System.Drawing.Size(292, 128)
+    $lblSysInfo.Size = New-Object System.Drawing.Size(292, 110)
     $lblSysInfo.Text = 'Collecting system info ...'
     $lblSysInfo.Font = New-Object System.Drawing.Font('Consolas', 8.5)
     $lblSysInfo.ForeColor = $script:Theme.TextDim
@@ -1631,6 +1639,7 @@ function Show-LuxLensGui {
     $c.chkAll = $chkAll
     $c.chkQuick = $chkQuick
     $c.chkDeep = $chkDeep
+    $c.chkAnon = $chkAnon
     $c.chkZip = $chkZip
     $c.numEventDays = $numEventDays
     $c.numLogDays = $numLogDays
@@ -1739,6 +1748,7 @@ function Show-LuxLensGui {
         [void]$cmd.AppendFormat(" -LogDays {0}", [int]$g.numLogDays.Value)
         if ($g.chkQuick.Checked) { [void]$cmd.Append(' -Quick') }
         if ($g.chkDeep.Checked) { [void]$cmd.Append(' -Deep') }
+        if ($g.chkAnon.Checked) { [void]$cmd.Append(' -Anonymize') }
         if ($g.chkZip.Checked) { [void]$cmd.Append(' -Zip') }
         [void]$cmd.AppendFormat(" -LiveLogPath '{0}'", ($logPath -replace "'", "''"))
         [void]$cmd.AppendFormat(" -LiveJsonlPath '{0}'", ($jsonlPath -replace "'", "''"))
@@ -1803,7 +1813,7 @@ function Show-LuxLensGui {
                 Set-ButtonEnabled $g.btnOpenFolder $true 'Secondary'
                 $counts = @()
                 foreach ($p in $result.Counts.PSObject.Properties) { $counts += ("{0}: {1}" -f $p.Name, $p.Value) }
-                $g.statusLabel.Text = ("Analysis finished in {0} s - {1}" -f $result.DurationSec, ($counts -join ' | '))
+                $g.statusLabel.Text = ("Analysis finished in {0} s - {1}{2}" -f $result.DurationSec, ($counts -join ' | '), $(if ($result.AiAnonymized) { ' | AI log anonymized (GDPR)' } else { '' }))
                 Add-GuiLog $g.txtLog ("=== Analysis completed (exit code {0}) ===" -f $code) 'LightGreen'
 
                 $g.listFiles.Items.Clear()
@@ -1848,6 +1858,7 @@ function Show-LuxLensGui {
             if ($g.chkQuick.Checked) { $argList += '-Quick' }
             if ($g.chkZip.Checked) { $argList += '-Zip' }
         if ($g.chkDeep.Checked) { $argList += '-Deep' }
+        if ($g.chkAnon.Checked) { $argList += '-Anonymize' }
             $argList += ('-LiveLogPath "{0}"' -f $logPath)
             $argList += ('-LiveJsonlPath "{0}"' -f $jsonlPath)
             $argList += ('-ResultPath "{0}"' -f $resultPath)

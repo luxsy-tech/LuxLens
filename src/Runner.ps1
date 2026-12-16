@@ -14,6 +14,7 @@ function Start-LuxLensAnalysis {
         [switch]$Zip,
         [switch]$NoOpen,
         [switch]$Deep,
+        [switch]$Anonymize,
         [string]$LiveLogPath,
         [string]$LiveJsonlPath,
         [string]$ResultPath
@@ -118,7 +119,26 @@ function Start-LuxLensAnalysis {
     Write-AiReport -Path $reportPath
     Write-Log 'Writing JSON report ...' 'INFO'
     Write-JsonReport -Path $jsonPath
-    Copy-Item -LiteralPath $reportPath -Destination $aiPath -Force
+
+    # KI-Log: auf Wunsch DSGVO-konform pseudonymisiert (der lokale Bericht bleibt vollstaendig)
+    $aiAnonymized = $false
+    if ($Anonymize) {
+        Write-Log 'Anonymizing data for the AI (GDPR) ...' 'INFO'
+        $null = New-Anonymizer
+        $aiText = Protect-PrivacyText -Text (Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8)
+        $note = Get-AnonymizationNote
+        $parts = $aiText -split "`r?`n", 2
+        if ($parts.Count -eq 2) {
+            $aiText = $parts[0] + "`r`n" + $note + "`r`n" + $parts[1]
+        } else {
+            $aiText = $note + "`r`n" + $aiText
+        }
+        Set-Content -LiteralPath $aiPath -Value $aiText -Encoding UTF8
+        $aiAnonymized = $true
+        Write-Log ("AI log anonymized: {0} pseudonyms created" -f @($script:AnonMap.Keys).Count) 'OK'
+    } else {
+        Copy-Item -LiteralPath $reportPath -Destination $aiPath -Force
+    }
 
     if ($transcriptStarted) {
         try { Stop-Transcript | Out-Null } catch { }
@@ -130,14 +150,28 @@ function Start-LuxLensAnalysis {
         Write-Log 'Creating ZIP archive ...' 'INFO'
         $zipPath = Join-Path $OutputPath ("{0}_{1}.zip" -f $env:COMPUTERNAME, $stamp)
         try {
-            # ZIP schlank halten: Rohdaten > 2 MB werden nicht eingepackt
+            # ZIP schlank halten (Rohdaten > 2 MB weglassen); bei -Anonymize alle
+            # Textinhalte vor dem Packen pseudonymisieren (DSGVO)
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             $zipObj = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
+            $stage = $null
+            if ($Anonymize) {
+                if (-not $script:AnonMap) { $null = New-Anonymizer }
+                $stage = Join-Path $env:TEMP ("LuxLensZip_" + [guid]::NewGuid().ToString('N'))
+                New-Item -ItemType Directory -Path $stage -Force | Out-Null
+            }
             Get-ChildItem -Path $outDir -Recurse -File | Where-Object { $_.Length -lt 2MB } | ForEach-Object {
                 $rel = $_.FullName.Substring($outDir.Length).TrimStart('\', '/')
-                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipObj, $_.FullName, $rel) | Out-Null
+                if ($stage) {
+                    $dst = Join-Path $stage $rel
+                    Protect-PrivacyFile -SourcePath $_.FullName -DestinationPath $dst
+                    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipObj, $dst, $rel) | Out-Null
+                } else {
+                    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zipObj, $_.FullName, $rel) | Out-Null
+                }
             }
             $zipObj.Dispose()
+            if ($stage) { Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue }
             Write-Log ("ZIP created: {0}" -f $zipPath) 'OK'
         } catch {
             Write-Log ("ZIP creation failed: {0}" -f $_.Exception.Message) 'WARN'
@@ -154,7 +188,8 @@ function Start-LuxLensAnalysis {
         $bySev = @{}
         foreach ($f in @($script:Findings)) { $bySev[$f.Severity] = 1 + $bySev[$f.Severity] }
         $result = [pscustomobject]@{
-            Success     = $true
+            Success       = $true
+            AiAnonymized  = [bool]$aiAnonymized
             Hostname    = $env:COMPUTERNAME
             OutDir      = $outDir
             RawDir      = $rawDir

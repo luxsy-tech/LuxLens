@@ -46,6 +46,7 @@ $dispatch = {
             Zip       = $Zip
             NoOpen    = $NoOpen
             Deep      = $Deep
+            Anonymize = $Anonymize
         }
         if ($OutputPath)    { $runParams.OutputPath = $OutputPath }
         if ($LiveLogPath)   { $runParams.LiveLogPath = $LiveLogPath }

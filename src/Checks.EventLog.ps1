@@ -63,13 +63,13 @@ function Test-ApplicationCrashes {
     # SAP-spezifische Abstuerze erkennen
     $sapHits = @($groups | Where-Object { $_.SampleMessage -match 'SAP|Business One|B1i|Sbo|DI API|DI Server|ServiceLayer' })
     Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-001' -Severity 'MEDIUM' `
-        -Title ("Application Crashes: {0} Ereignisgruppen" -f @($groups).Count) `
+        -Title ("Application crashes: {0} event groups" -f @($groups).Count) `
         -Detail (Trunc $detail 900) `
         -Recommendation 'Update/reinstall the affected applications; on repeated crashes save dumps from %LOCALAPPDATA%\CrashDumps.' | Out-Null
 
     if ($sapHits.Count -gt 0) {
         Add-Finding -Category 'EventLog' -Id 'EVT-CRASH-SAP' -Severity 'HIGH' `
-            -Title ("SAP-bezogene Application Crashes: {0}" -f $sapHits.Count) `
+            -Title ("SAP-related application crashes: {0}" -f $sapHits.Count) `
             -Detail (Trunc (($sapHits | ForEach-Object { $_.SampleMessage }) -join ' | ') 800) `
             -Recommendation 'Check SAP Business One clients/add-ons, verify add-on compatibility with the B1 version.' | Out-Null
     }
@@ -108,7 +108,7 @@ function Test-RebootHistory {
             -Recommendation 'Clarify the cause: analyze hardware/UPS, drivers, bluescreen dumps.' | Out-Null
     } else {
         Add-Finding -Category 'EventLog' -Id 'EVT-BOOT-001' -Severity 'INFO' `
-            -Title ("Neustarthistorie: {0}" -f $detail) | Out-Null
+            -Title ("Restart history: {0}" -f $detail) | Out-Null
     }
 }
 
@@ -147,7 +147,7 @@ function Test-SecurityLog {
         $rdpEvents = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4624; StartTime = (Get-Date).AddDays(-1 * $script:CtxEventDays) } -MaxEvents 3000 -ErrorAction Stop |
             Where-Object { $_.ToXml() -match '<Data Name="LogonType">10<' })
         Add-Finding -Category 'EventLog' -Id 'EVT-SEC-RDP' -Severity 'INFO' `
-            -Title ("Erfolgreiche RDP-Anmeldungen (LogonType 10): {0}" -f $rdpEvents.Count) `
+            -Title ("Successful RDP logons (LogonType 10): {0}" -f $rdpEvents.Count) `
             -Evidence (Trunc (($rdpEvents | Select-Object -First 5 | ForEach-Object { "{0} {1}" -f $_.TimeCreated.ToString('MM-dd HH:mm'), (Trunc $_.Message 120) }) -join ' | ') 600) | Out-Null
     } catch { }
 

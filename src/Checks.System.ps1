@@ -483,7 +483,7 @@ function Test-Iis {
         }
         Save-Raw -Name 'IIS_Sites' -Content (($lines | Out-String).Trim()) -SubDir 'Commands' | Out-Null
 
-        # HTTPS-Zertifikate (Ablauf)
+        # HTTPS-Certificates (Expiry)
         try {
             $bindings = @(Get-WebBinding -Protocol https -ErrorAction SilentlyContinue)
             foreach ($b in $bindings) {

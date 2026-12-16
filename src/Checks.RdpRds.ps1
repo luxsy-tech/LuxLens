@@ -14,7 +14,7 @@ function Test-RdpBasics {
             -Recommendation 'Enable remote access only when needed and enforce NLA.' `
             -FixCommands @("Set-ItemProperty -Path '$tsKey' -Name fDenyTSConnections -Value 0", 'Enable-NetFirewallRule -DisplayGroup "Remotedesktop"') | Out-Null
     } else {
-        Add-Finding -Category 'RDP' -Id 'RDP-001' -Severity 'OK' -Title 'Remotedesktop ist aktiviert' | Out-Null
+        Add-Finding -Category 'RDP' -Id 'RDP-001' -Severity 'OK' -Title 'Remote Desktop is enabled' | Out-Null
     }
 
     $port = Get-RegValue $rdpKey 'PortNumber' 3389
@@ -48,7 +48,7 @@ function Test-RdpBasics {
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name SecurityLayer -Value 2") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-004' -Severity 'OK' `
-            -Title ("RDP-Sicherheitsebene: {0}" -f $secNames[[string]$secLayer]) | Out-Null
+            -Title ("RDP security layer: {0}" -f $secNames[[string]$secLayer]) | Out-Null
     }
 
     # Verschluesselungsstufe
@@ -61,7 +61,7 @@ function Test-RdpBasics {
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name MinEncryptionLevel -Value 3") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-005' -Severity 'OK' `
-            -Title ("RDP-Verschluesselung: {0}" -f $encNames[[string]$minEnc]) | Out-Null
+            -Title ("RDP encryption: {0}" -f $encNames[[string]$minEnc]) | Out-Null
     }
 
     # Zeitlimits fuer Sitzungen
@@ -75,7 +75,7 @@ function Test-RdpBasics {
             -FixCommands @("Set-ItemProperty -Path '$rdpKey' -Name MaxDisconnectionTime -Value 28800000") | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-006' -Severity 'OK' `
-            -Title ("RDP-Zeitlimits: Trennung {0} min, Leerlauf {1} min" -f ($maxDisc / 60000), ($maxIdle / 60000)) | Out-Null
+            -Title ("RDP time limits: disconnect {0} min, idle {1} min" -f ($maxDisc / 60000), ($maxIdle / 60000)) | Out-Null
     }
 
     # Keep-Alive
@@ -114,7 +114,7 @@ function Test-RdpCertificate {
                     -Recommendation 'Renew the certificate in time.' | Out-Null
             } else {
                 Add-Finding -Category 'RDP' -Id 'RDP-CERT-001' -Severity 'OK' `
-                    -Title ("RDP Certificate gueltig (noch {0} Tage)" -f $days) `
+                    -Title ("RDP certificate valid ({0} days left)" -f $days) `
                     -Evidence ("Subject: {0} | Thumbprint: {1}" -f $cert.Subject, $cert.Thumbprint) | Out-Null
             }
         } else {
@@ -144,7 +144,7 @@ function Test-RdpFirewall {
     } else {
         $detail = ($enabled | ForEach-Object { "{0} [{1}]" -f $_.DisplayName, $_.Profile }) -join '; '
         Add-Finding -Category 'RDP' -Id 'RDP-FW-001' -Severity 'OK' `
-            -Title ("RDP-Firewallregeln aktiv: {0}" -f $enabled.Count) `
+            -Title ("RDP firewall rules active: {0}" -f $enabled.Count) `
             -Evidence (Trunc $detail 500) | Out-Null
     }
 
@@ -153,7 +153,7 @@ function Test-RdpFirewall {
     $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     if ($listener) {
         Add-Finding -Category 'RDP' -Id 'RDP-FW-002' -Severity 'OK' `
-            -Title ("RDP-Listener lauscht auf Port {0}" -f $port) | Out-Null
+            -Title ("RDP listener is listening on port {0}" -f $port) | Out-Null
     } else {
         Add-Finding -Category 'RDP' -Id 'RDP-FW-002' -Severity 'HIGH' `
             -Title ("Kein RDP-Listener auf Port {0}" -f $port) `
@@ -288,7 +288,7 @@ function Test-RdpEventLogs {
     try {
         $auth = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational'; Id = 1149; StartTime = (Get-Date).AddDays(-1 * $script:CtxEventDays) } -MaxEvents 500 -ErrorAction Stop)
         Add-Finding -Category 'RDP' -Id 'RDP-EVT-1149' -Severity 'INFO' `
-            -Title ("RDP-Anmeldeversuche (ID 1149): {0} in den letzten {1} Tagen" -f $auth.Count, $script:CtxEventDays) | Out-Null
+            -Title ("RDP logon attempts (ID 1149): {0} in the last {1} days" -f $auth.Count, $script:CtxEventDays) | Out-Null
     } catch { }
 }
 

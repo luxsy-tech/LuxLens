@@ -2,8 +2,14 @@
 #  LuxLens - Anonymize.ps1
 #  DSGVO: Pseudonymisierung fuer KI-Ausgaben (AI-Log, KI-ZIP).
 #  Ersetzt personenbezogene/unternehmensbezogene Daten durch konsistente
-#  Pseudonyme (HOST-01, USER-01, IP-01 ...), damit Zusammenhaenge erhalten
-#  bleiben, aber keine echten Daten nach aussen gelangen.
+#  Pseudonyme (HOST-01, USER-01, IP-01 ...). Zusammenhaenge bleiben erhalten,
+#  aber es gelangen keine echten Daten nach aussen.
+#
+#  Reihenfolge ist wichtig:
+#   1) explizite Werte (wortbegrenzt, gross/klein-unabhaengig)
+#   2) Pfade schuetzen (Registry/Dateipfade duerfen NICHT zerlegt werden)
+#   3) generische Muster: SIDs, MACs, IPs, E-Mails, UNC-Hosts, Benutzerzeilen
+#   4) Pfade wiederherstellen
 # ============================================================================
 
 $script:AnonMap = $null
@@ -31,32 +37,71 @@ function New-Anonymizer {
     $script:AnonMap = @{}
     $script:AnonCounters = @{}
 
-    # Rechnername, Domäne, aktueller Benutzer
-    Add-AnonValue -Value $env:COMPUTERNAME -Prefix 'HOST'
-    if ($script:Ctx -and $script:Ctx.Domain) { Add-AnonValue -Value $script:Ctx.Domain -Prefix 'DOMAIN' }
-    Add-AnonValue -Value $env:USERNAME -Prefix 'USER'
+    # Rechnername, Domäne, aktueller Benutzer (beide Schreibweisen)
+    foreach ($h in @($env:COMPUTERNAME, $env:COMPUTERNAME.ToLower())) { Add-AnonValue -Value $h -Prefix 'HOST' }
+    if ($script:Ctx -and $script:Ctx.Domain) {
+        foreach ($d in @($script:Ctx.Domain, $script:Ctx.Domain.ToLower())) { Add-AnonValue -Value $d -Prefix 'DOMAIN' }
+    }
+    foreach ($u in @($env:USERNAME, $env:USERNAME.ToLower())) { Add-AnonValue -Value $u -Prefix 'USER' }
     if ($env:USERDOMAIN -and $env:USERDOMAIN -ne $env:COMPUTERNAME) { Add-AnonValue -Value $env:USERDOMAIN -Prefix 'DOMAIN' }
 
-    # Lokale Benutzerkonten + Profilverzeichnisse (Kunden-/Benutzernamen)
+    # Lokale Benutzerkonten + Profilverzeichnisse (Kunden-/Benutzernamen), inkl. Kleinschreibung
     try {
         foreach ($u in @(Get-LocalUser -ErrorAction Stop | Select-Object -ExpandProperty Name)) {
             Add-AnonValue -Value $u -Prefix 'USER'
+            Add-AnonValue -Value $u.ToLower() -Prefix 'USER'
         }
     } catch { }
     try {
         $profiles = Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' 'ProfilesDirectory' 'C:\Users'
         foreach ($d in @(Get-ChildItem $profiles -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)) {
-            if ($d -notin @('Public', 'Default', 'Default User', 'All Users')) { Add-AnonValue -Value $d -Prefix 'USER' }
+            if ($d -notin @('Public', 'Default', 'Default User', 'All Users')) {
+                Add-AnonValue -Value $d -Prefix 'USER'
+                Add-AnonValue -Value $d.ToLower() -Prefix 'USER'
+            }
         }
     } catch { }
 
     # Seriennummer
     if ($script:Ctx -and $script:Ctx.SerialNumber) { Add-AnonValue -Value $script:Ctx.SerialNumber -Prefix 'SERIAL' }
 
+    # Bekannte Kontonamen (auch wenn sie lokal anders heissen - erscheinen in Ausgaben)
+    foreach ($u in @('Administrator', 'Guest', 'DefaultAccount', 'WDAGUtilityAccount', 'krbtgt', 'HomeGroupUser$')) {
+        Add-AnonValue -Value $u -Prefix 'USER'
+        Add-AnonValue -Value $u.ToLower() -Prefix 'USER'
+    }
+
     # Computer-/Servernamen aus SMB-Sessions (Kunden-Rechner)
     try {
         foreach ($s in @(Get-SmbSession -ErrorAction SilentlyContinue | Where-Object { $_.ClientComputerName } | Select-Object -ExpandProperty ClientComputerName -Unique)) {
             Add-AnonValue -Value ($s -replace '\\', '') -Prefix 'HOST'
+            Add-AnonValue -Value (($s -replace '\\', '').ToLower()) -Prefix 'HOST'
+        }
+    } catch { }
+
+    # SQL-Instanz- und Datenbanknamen (Kundenumfeld: z.B. BARTENDER, Datastore)
+    try {
+        foreach ($i in @($script:SqlInstances)) {
+            if ($i -and $i.Name -and $i.Name -ne 'MSSQLSERVER') {
+                Add-AnonValue -Value $i.Name -Prefix 'APP'
+                Add-AnonValue -Value $i.Name.ToLower() -Prefix 'APP'
+            }
+        }
+    } catch { }
+    try {
+        if ((Get-CommandSafe 'sqlcmd.exe') -and @($script:SqlInstances).Count -gt 0) {
+            foreach ($i in $script:SqlInstances) {
+                $r = Invoke-SqlQuery -InstanceName $i.Name -Query 'SET NOCOUNT ON; SELECT name FROM sys.databases' -TimeoutSec 30
+                if ($r -and $r.Ok) {
+                    foreach ($db in $r.Data) {
+                        $n = $db.Trim()
+                        if ($n -and $n -notin @('master', 'model', 'msdb', 'tempdb')) {
+                            Add-AnonValue -Value $n -Prefix 'DB'
+                            Add-AnonValue -Value $n.ToLower() -Prefix 'DB'
+                        }
+                    }
+                }
+            }
         }
     } catch { }
 
@@ -64,25 +109,65 @@ function New-Anonymizer {
 }
 
 function Protect-PrivacyText {
-    # Pseudonymisiert Text anhand der zuvor erfassten Werte + generischer Muster
     param([string]$Text)
     if (-not $Text) { return $Text }
     if (-not $script:AnonMap) { $script:AnonMap = @{} }
 
-    # 1) Explizite Werte (laengste zuerst, sonst Teil-Rempler)
+    # 1) Explizite Werte - wortbegrenzt und gross/klein-unabhaengig,
+    #    damit "TS1" auch "ts1" und "Administrator" nicht "Administratoren" zerstoert
     foreach ($k in @($script:AnonMap.Keys | Sort-Object { $_.Length } -Descending)) {
-        if ($k -and $Text.Contains($k)) { $Text = $Text.Replace($k, $script:AnonMap[$k]) }
+        if ($k -and $k.Length -ge 2) {
+            $pattern = '(?<![A-Za-z0-9_-])' + [regex]::Escape($k) + '(?![A-Za-z0-9_-])'
+            $Text = [regex]::Replace($Text, $pattern, [string]$script:AnonMap[$k], 'IgnoreCase')
+        }
     }
 
-    # 2) UNC-Hostnamen (\\server\share) -> HOST-xx
-    $Text = [regex]::Replace($Text, '\\\\\\?([^\\\/\s"\]]+)\\', {
+    # 2) Pfade schuetzen (Registry-/Dateipfade duerfen nicht in DOMAENE\Benutzer zerlegt werden)
+    $script:AnonPathMap = @{}
+    $script:AnonPathCount = 0
+    # 2a) Dateipfade mit Erweiterung (duerfen Leerzeichen enthalten)
+    $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:\\[^\r\n"''<>|]*?\.(exe|dll|sys|log|txt|ini|dat|json|xml|ps1|cfg|config|msi|msu|cab|vbs|bat|cmd|evt|etl|dmp|md|edb|old|bak)\b', {
         param($m)
-        $h = $m.Groups[1].Value
-        if (-not $script:AnonMap.ContainsKey($h)) { $script:AnonMap[$h] = (New-AnonName -Prefix 'HOST') }
-        ('\\{0}\' -f $script:AnonMap[$h])
+        $key = "~~LXP$($script:AnonPathCount)~~"
+        $script:AnonPathCount = 1 + $script:AnonPathCount
+        $script:AnonPathMap[$key] = $m.Value
+        $key
+    })
+    # 2b) uebrige Pfade (Registry, Verzeichnisse) - UNC-Hostnamen NICHT schuetzen,
+    #     damit sie in Schritt 3 pseudonymisiert werden koennen
+    $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:\\[^\s"''<>|]*', {
+        param($m)
+        $key = "~~LXP$($script:AnonPathCount)~~"
+        $script:AnonPathCount = 1 + $script:AnonPathCount
+        $script:AnonPathMap[$key] = $m.Value
+        $key
     })
 
-    # 3) E-Mail-Adressen -> EMAIL-xx
+    # 3) Generische Muster
+    # SIDs (Domänen-SIDs S-1-5-21-... sind eindeutige Kunden-Identifier;
+    #      bekannte SIDs wie S-1-5-32 bleiben erhalten)
+    $Text = [regex]::Replace($Text, '(?i)\bS-1-5-21-[0-9\-]+\b', {
+        param($m)
+        $v = $m.Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'SID') }
+        $script:AnonMap[$v]
+    })
+
+    # MAC-Adressen (Doppelpunkt/Bindestrich UND Leerzeichen wie in route print)
+    $Text = [regex]::Replace($Text, '(?i)\b([0-9A-F]{2}[:\-]){5}[0-9A-F]{2}\b', {
+        param($m)
+        $v = $m.Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'MAC') }
+        $script:AnonMap[$v]
+    })
+    $Text = [regex]::Replace($Text, '(?i)\b[0-9a-f]{2}( [0-9a-f]{2}){5}\b', {
+        param($m)
+        $v = $m.Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'MAC') }
+        $script:AnonMap[$v]
+    })
+
+    # E-Mail-Adressen
     $Text = [regex]::Replace($Text, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', {
         param($m)
         $v = $m.Value
@@ -90,15 +175,7 @@ function Protect-PrivacyText {
         $script:AnonMap[$v]
     })
 
-    # 4) MAC-Adressen -> MAC-xx
-    $Text = [regex]::Replace($Text, '(?i)\b([0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b', {
-        param($m)
-        $v = $m.Value
-        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'MAC') }
-        $script:AnonMap[$v]
-    })
-
-    # 5) IPv4-Adressen -> IP-xx (Loopback/Null bleiben)
+    # IPv4-Adressen (Loopback/Null bleiben)
     $Text = [regex]::Replace($Text, '\b(\d{1,3}\.){3}\d{1,3}\b', {
         param($m)
         $v = $m.Value
@@ -107,17 +184,51 @@ function Protect-PrivacyText {
         $script:AnonMap[$v]
     })
 
-    # 6) DOMAIN\Benutzer-Muster -> Pseudonyme
+    # UNC-Hostnamen (\\server - auch OHNE abschliessenden Backslash)
+    $Text = [regex]::Replace($Text, '(?<b>\\\\+)(?<h>[^\\\/\s"\]]+)', {
+        param($m)
+        $h = $m.Groups['h'].Value
+        if ($h -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$') { return $m.Value }
+        if (-not $script:AnonMap.ContainsKey($h)) { $script:AnonMap[$h] = (New-AnonName -Prefix 'HOST') }
+        ($m.Groups['b'].Value + $script:AnonMap[$h])
+    })
+    # Benutzerspalte in Sitzungsausgaben (qwinsta: "rdp-tcp#69  sebastian.xyz  26  Aktiv")
+    $Text = [regex]::Replace($Text, '(rdp-tcp#\d+\s*>?\s*)([A-Za-z][\w.\-]{0,30})', {
+        param($m)
+        $u = $m.Groups[2].Value
+        if ($u -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$') { return $m.Value }
+        if (-not $script:AnonMap.ContainsKey($u)) { $script:AnonMap[$u] = (New-AnonName -Prefix 'USER') }
+        ($m.Groups[1].Value + $script:AnonMap[$u])
+    })
+
+    # DOMAENE\Benutzer-Muster (Pfade sind bereits geschuetzt)
+    $pathWords = @('x86', 'Files', 'Program', 'Windows', 'Users', 'System', 'SAP', 'Microsoft', 'NTDS', 'MSSQL', 'Common', 'Source', 'Recovery', 'Current', 'One', 'Business', 'Data', 'Bin', 'Log', 'Logs', 'Temp', 'Setup', 'Install', 'Shared', 'System32')
     $Text = [regex]::Replace($Text, '\b([\w.-]+)\\([\w.$-]+)\b', {
         param($m)
         $dom = $m.Groups[1].Value; $usr = $m.Groups[2].Value
+        if ($pathWords -contains $dom -or $pathWords -contains $usr) { return $m.Value }
+        if ($dom -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$' -or $usr -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$') { return $m.Value }
         if (-not $script:AnonMap.ContainsKey($dom)) { $script:AnonMap[$dom] = (New-AnonName -Prefix 'DOMAIN') }
         if (-not $script:AnonMap.ContainsKey($usr)) { $script:AnonMap[$usr] = (New-AnonName -Prefix 'USER') }
         ('{0}\{1}' -f $script:AnonMap[$dom], $script:AnonMap[$usr])
     })
 
-    # 7) Vollqualifizierte Hostnamen (>= 2 Punkte) -> HOST-xx, ausser bekannte Internet-Domains
-    $keep = @('microsoft.com', 'dotnet.microsoft.com', 'windows.com', 'github.com', 'nuget.org', 'sap.com', 'windowsupdate.com', 'msftconnecttest.com')
+    # Namen mit Punkt (z.B. "sebastian.meyer") - NICHT bei Dateiendungen/SQL-Katalognamen
+    $extBlacklist = @('exe', 'dll', 'sys', 'log', 'txt', 'md', 'json', 'xml', 'ini', 'cfg', 'config', 'ps1', 'msi', 'msu', 'cab', 'vbs', 'bat', 'cmd', 'evt', 'etl', 'dmp', 'edb', 'old', 'bak', 'dat', 'drv', 'com', 'vxd', 'ocx', 'tlb', 'net', 'org', 'gov', 'edu', 'sys', 'dbo', 'msdb', 'master', 'model', 'tempdb', 'local', 'lan', 'srv', 'inc')
+    $Text = [regex]::Replace($Text, '\b([A-Za-z][A-Za-z0-9_-]{1,30})\.([A-Za-z][A-Za-z0-9_-]{1,30})\b', {
+        param($m)
+        $a = $m.Groups[1].Value; $b = $m.Groups[2].Value
+        if ($extBlacklist -contains $b.ToLower()) { return $m.Value }
+        if ($extBlacklist -contains $a.ToLower()) { return $m.Value }
+        $pseudo = '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$'
+        if ($a -match $pseudo -or $b -match $pseudo) { return $m.Value }
+        $key = ('{0}.{1}' -f $a, $b)
+        if (-not $script:AnonMap.ContainsKey($key)) { $script:AnonMap[$key] = (New-AnonName -Prefix 'USER') }
+        $script:AnonMap[$key]
+    })
+
+    # Vollqualifizierte Hostnamen (>= 2 Punkte), bekannte Internet-Domains bleiben
+    $keep = @('microsoft.com', 'dotnet.microsoft.com', 'windows.com', 'github.com', 'nuget.org', 'sap.com', 'windowsupdate.com', 'msftconnecttest.com', 'qemu.org')
     $Text = [regex]::Replace($Text, '\b([\w-]+\.){2,}[A-Za-z]{2,}\b', {
         param($m)
         $v = $m.Value
@@ -125,6 +236,13 @@ function Protect-PrivacyText {
         if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'HOST') }
         $script:AnonMap[$v]
     })
+
+    # 4) Pfade wiederherstellen (unveraendert - sie enthalten keine personenbezogenen
+    #    Daten mehr, da Schritt 1 bereits Namen ersetzt hat)
+    foreach ($key in @($script:AnonPathMap.Keys)) {
+        if ($Text.Contains($key)) { $Text = $Text.Replace($key, [string]$script:AnonPathMap[$key]) }
+    }
+    $script:AnonPathMap = @{}
 
     return $Text
 }
@@ -150,8 +268,9 @@ function Get-AnonymizationNote {
     return @'
 
 > **Privacy note (GDPR):** All host names, user names, domains, IP and MAC addresses,
-> e-mail addresses and serial numbers in this document have been replaced with consistent
-> pseudonyms (HOST-01, USER-01, DOMAIN-01, IP-01 ...). Relationships between findings are
-> preserved; no real customer data is included.
+> SIDs, e-mail addresses, SQL instance/database names and serial numbers in this document
+> have been replaced with consistent pseudonyms (HOST-01, USER-01, DOMAIN-01, IP-01,
+> SID-01, APP-01, DB-01 ...). Relationships between findings are preserved; no real
+> customer data is included. File/registry paths are kept unchanged.
 '@
 }

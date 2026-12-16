@@ -104,7 +104,7 @@ function Test-SqlInstanceBasics {
                 -Recommendation 'Enable TCP/IP in the SQL Server configuration, otherwise only local/shared memory connections are possible.' | Out-Null
         } else {
             Add-Finding -Category 'SQLServer' -Id ("SQL-TCP-{0}" -f ($name -replace '\W','_')) -Severity 'OK' `
-                -Title ("SQL-Server TCP/IP aktiv (Port {0}, Instanz {1})" -f $portText, $name) | Out-Null
+                -Title ("SQL Server TCP/IP active (port {0}, instance {1})" -f $portText, $name) | Out-Null
             if ($dynPort -and -not $tcpPort) {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-TCPDYN-{0}" -f ($name -replace '\W','_')) -Severity 'MEDIUM' `
                     -Title ("Instanz {0} nutzt dynamische Ports" -f $name) `
@@ -210,7 +210,7 @@ function Test-SqlDatabases {
         }
         $versionLine = ($conn.Data | Select-Object -First 1)
         Add-Finding -Category 'SQLServer' -Id ("SQL-CONN-{0}" -f $tag) -Severity 'OK' `
-            -Title ("SQL-Verbindung OK: {0}" -f $iName) `
+            -Title ("SQL connection OK: {0}" -f $iName) `
             -Evidence (Trunc $versionLine 400) | Out-Null
 
         # Datenbankzustand
@@ -264,7 +264,7 @@ function Test-SqlDatabases {
                     -Recommendation 'Check backup frequency; without a current backup point-in-time recovery is impossible.' | Out-Null
             } else {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-BACKUP-{0}" -f $tag) -Severity 'OK' `
-                    -Title ("Instanz {0}: Backups aktuell" -f $iName) `
+                    -Title ("Instance {0}: backups up to date" -f $iName) `
                     -Evidence (Trunc (($bkRes.Data | Select-Object -First 6) -join ' | ') 500) | Out-Null
             }
         }
@@ -276,7 +276,7 @@ function Test-SqlDatabases {
             $maxMem = ($memRes.Data | Where-Object { $_ -match '^max server memory' })
             if ($maxMem -and $maxMem -match '\|(2147483647|\d{9,})$') {
                 Add-Finding -Category 'SQLServer' -Id ("SQL-MEM-{0}" -f $tag) -Severity 'MEDIUM' `
-                    -Title ("Instanz {0}: MaxServerMemory nicht begrenzt ({1})" -f $iName, $maxMem) `
+                    -Title ("Instance {0}: MaxServerMemory not limited ({1})" -f $iName, $maxMem) `
                     -Recommendation ('Limit MaxServerMemory (recommended ~70-80% of RAM on a dedicated SQL server, otherwise pressure on OS/RDS). Server has {0} GB RAM.' -f $script:Ctx.TotalRAM_GB) `
                     -FixCommands @(("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory', 12288; RECONFIGURE; -- Wert in MB anpassen")) | Out-Null
             } else {
@@ -321,7 +321,7 @@ function Test-SqlSecurityBasics {
         $modeName = if ($loginMode -eq 2) { 'Gemischt (Windows + SQL-Authentifizierung)' } else { 'Windows authentication only' }
         $sev = if ($loginMode -eq 2) { 'LOW' } else { 'OK' }
         Add-Finding -Category 'SQLServer' -Id ("SQL-SEC-{0}" -f ($inst.Name -replace '\W','_')) -Severity $sev `
-            -Title ("Instanz {0}: Authentifizierungsmodus = {1}" -f $inst.Name, $modeName) `
+            -Title ("Instance {0}: authentication mode = {1}" -f $inst.Name, $modeName) `
             -Recommendation 'Prefer Windows authentication; disable the SA account/enforce strong passwords.' | Out-Null
     }
 }

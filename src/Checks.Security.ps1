@@ -115,7 +115,7 @@ function Test-LocalAdmins {
             -Recommendation 'Slim down the administrators group (least privilege), use LAPS for local passwords.' | Out-Null
     } else {
         Add-Finding -Category 'Security' -Id 'SEC-ADM-001' -Severity 'OK' `
-            -Title ("Lokale Administratoren: {0} ({1})" -f $admins.Count, (Trunc $names 300)) | Out-Null
+            -Title ("Local administrators: {0} ({1})" -f $admins.Count, (Trunc $names 300)) | Out-Null
     }
 }
 
@@ -136,7 +136,7 @@ function Test-GuestAndUsers {
             -FixCommands @(("Disable-LocalUser -Name '{0}'" -f $guest.Name)) | Out-Null
     } elseif ($guest) {
         Add-Finding -Category 'Security' -Id 'SEC-GUEST' -Severity 'OK' `
-            -Title ("Gastkonto ({0}) deaktiviert" -f $guest.Name) | Out-Null
+            -Title ("Guest account ({0}) disabled" -f $guest.Name) | Out-Null
     } else {
         Add-Finding -Category 'Security' -Id 'SEC-GUEST' -Severity 'OK' `
             -Title 'No guest account present' | Out-Null
@@ -247,11 +247,11 @@ function Test-Certificates {
 }
 
 function Invoke-SecurityChecks {
-    Invoke-Check -Category 'Security' -Name 'Windows Defender / Virenschutz' -Script { Test-Defender }
+    Invoke-Check -Category 'Security' -Name 'Windows Defender / Antivirus' -Script { Test-Defender }
     Invoke-Check -Category 'Security' -Name 'User Account Control (UAC)' -Script { Test-Uac }
-    Invoke-Check -Category 'Security' -Name 'Lokale Administratoren' -Script { Test-LocalAdmins }
-    Invoke-Check -Category 'Security' -Name 'Gastkonto & Benutzerkonten' -Script { Test-GuestAndUsers }
-    Invoke-Check -Category 'Security' -Name 'LSASS & Zugangsdatenschutz' -Script { Test-LSassAndCredentialProtection }
-    Invoke-Check -Category 'Security' -Name 'Auditrichtlinie' -Script { Test-AuditPolicy }
-    Invoke-Check -Category 'Security' -Name 'Zertifikate (Ablauf)' -Script { Test-Certificates }
+    Invoke-Check -Category 'Security' -Name 'Local Administrators' -Script { Test-LocalAdmins }
+    Invoke-Check -Category 'Security' -Name 'Guest & User Accounts' -Script { Test-GuestAndUsers }
+    Invoke-Check -Category 'Security' -Name 'LSASS & Credential Protection' -Script { Test-LSassAndCredentialProtection }
+    Invoke-Check -Category 'Security' -Name 'Audit Policy' -Script { Test-AuditPolicy }
+    Invoke-Check -Category 'Security' -Name 'Certificates (Expiry)' -Script { Test-Certificates }
 }

@@ -59,7 +59,7 @@ function Test-NetworkConfig {
                     -Recommendation 'In domains enter ONLY internal DNS servers (configure forwarders on the DNS server). External DNS entries cause logon/GPO problems.' | Out-Null
             } else {
                 Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'OK' `
-                    -Title ("DNS-Konfiguration: {0}" -f ($dnsServers -join ', ')) | Out-Null
+                    -Title ("DNS configuration: {0}" -f ($dnsServers -join ', ')) | Out-Null
             }
         } else {
             Add-Finding -Category 'Network' -Id 'NET-DNS-001' -Severity 'OK' `
@@ -122,7 +122,7 @@ function Test-SmbSettings {
                 -Recommendation 'Disable SMBv1 (WannaCry/EternalBlue). Requirement: no legacy devices/clients.' `
                 -FixCommands @('Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force', 'Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart') | Out-Null
         } else {
-            Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'OK' -Title 'SMBv1 ist deaktiviert' | Out-Null
+            Add-Finding -Category 'Network' -Id 'NET-SMB1' -Severity 'OK' -Title 'SMBv1 is disabled' | Out-Null
         }
 
         if (-not $cfg.RequireSecuritySignature) {
@@ -211,14 +211,14 @@ function Test-TcpSettings {
             -Recommendation 'Auto-Tuning aktivieren (netsh int tcp set global autotuninglevel=normal) - bessere Durchsatzwerte.' `
             -FixCommands @('netsh.exe int tcp set global autotuninglevel=normal') | Out-Null
     } else {
-        Add-Finding -Category 'Network' -Id 'NET-TCP-001' -Severity 'OK' -Title 'TCP-Grundeinstellungen OK' -Evidence (Trunc $r.Output 300) | Out-Null
+        Add-Finding -Category 'Network' -Id 'NET-TCP-001' -Severity 'OK' -Title 'TCP settings OK' -Evidence (Trunc $r.Output 300) | Out-Null
     }
 
     # TCP-Portauslastung / Verbindungen
     try {
         $est = @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue)
         Add-Finding -Category 'Network' -Id 'NET-TCP-002' -Severity 'INFO' `
-            -Title ("Etablierte TCP-Verbindungen: {0}" -f $est.Count) | Out-Null
+            -Title ("Established TCP connections: {0}" -f $est.Count) | Out-Null
     } catch { }
 }
 

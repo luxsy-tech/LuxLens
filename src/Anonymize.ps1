@@ -27,15 +27,19 @@ function Add-AnonValue {
     param([string]$Value, [string]$Prefix)
     if (-not $Value -or $Value.Length -lt 2) { return }
     if (-not $script:AnonMap) { $script:AnonMap = @{} }
-    if (-not $script:AnonMap.ContainsKey($Value)) {
-        $script:AnonMap[$Value] = New-AnonName -Prefix $Prefix
+    # gross/klein-unabhaengig: "Administrator" und "administrator" teilen
+    # sich EIN Pseudonym, damit Zusammenhaenge im Bericht erhalten bleiben
+    foreach ($k in @($script:AnonMap.Keys)) {
+        if ($k -and $k.Equals($Value, [StringComparison]::OrdinalIgnoreCase)) { return }
     }
+    $script:AnonMap[$Value] = New-AnonName -Prefix $Prefix
 }
 
 function New-Anonymizer {
     # Sammelt alle sensiblen Werte des Systems und legt feste Pseudonyme fest
-    $script:AnonMap = @{}
-    $script:AnonCounters = @{}
+    # (additiv: kann mehrfach aufgerufen werden, ohne bereits vergebene Pseudonyme zu verlieren)
+    if (-not $script:AnonMap) { $script:AnonMap = @{} }
+    if (-not $script:AnonCounters) { $script:AnonCounters = @{} }
 
     # Rechnername, Domäne, aktueller Benutzer (beide Schreibweisen)
     foreach ($h in @($env:COMPUTERNAME, $env:COMPUTERNAME.ToLower())) { Add-AnonValue -Value $h -Prefix 'HOST' }
@@ -81,7 +85,7 @@ function New-Anonymizer {
 
     # SQL-Instanz- und Datenbanknamen (Kundenumfeld: z.B. BARTENDER, Datastore)
     try {
-        foreach ($i in @($script:SqlInstances)) {
+        foreach ($i in @(Get-SqlInstances)) {
             if ($i -and $i.Name -and $i.Name -ne 'MSSQLSERVER') {
                 Add-AnonValue -Value $i.Name -Prefix 'APP'
                 Add-AnonValue -Value $i.Name.ToLower() -Prefix 'APP'
@@ -144,6 +148,27 @@ function Protect-PrivacyText {
     })
 
     # 3) Generische Muster
+    # Windows-Produkt-IDs (5-5-5-5), Zertifikat-Thumbprints, WER-Bericht-IDs
+    # (Kunden-/Geraete-Identifier)
+    $Text = [regex]::Replace($Text, '(?i)\b[0-9a-z]{5}-[0-9a-z]{5}-[0-9a-z]{5}-[0-9a-z]{5}(-[0-9a-z]{5})?\b', {
+        param($m)
+        $v = $m.Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'PROD') }
+        $script:AnonMap[$v]
+    })
+    $Text = [regex]::Replace($Text, '(?i)\b[0-9a-f]{40}\b', {
+        param($m)
+        $v = $m.Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'THUMB') }
+        $script:AnonMap[$v]
+    })
+    $Text = [regex]::Replace($Text, '(?i)((?:Bericht|Report)[- ]?ID:\s*)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', {
+        param($m)
+        $v = $m.Groups[2].Value
+        if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'REPORT') }
+        ($m.Groups[1].Value + $script:AnonMap[$v])
+    })
+
     # SIDs (Domänen-SIDs S-1-5-21-... sind eindeutige Kunden-Identifier;
     #      bekannte SIDs wie S-1-5-32 bleiben erhalten)
     $Text = [regex]::Replace($Text, '(?i)\bS-1-5-21-[0-9\-]+\b', {
@@ -175,11 +200,15 @@ function Protect-PrivacyText {
         $script:AnonMap[$v]
     })
 
-    # IPv4-Adressen (Loopback/Null bleiben)
+    # IPv4-Adressen (Loopback/Null bleiben; Versionsangaben wie "Version: 10.0.220.0"
+    # sind keine IPs und duerfen fuer die Fehlersuche lesbar bleiben)
     $Text = [regex]::Replace($Text, '\b(\d{1,3}\.){3}\d{1,3}\b', {
         param($m)
         $v = $m.Value
         if ($v -in @('0.0.0.0', '127.0.0.1', '255.255.255.255')) { return $v }
+        $start = [Math]::Max(0, $m.Index - 12)
+        $before = $Text.Substring($start, $m.Index - $start)
+        if ($before -match '(?i)version[:=]?\s*$') { return $v }
         if (-not $script:AnonMap.ContainsKey($v)) { $script:AnonMap[$v] = (New-AnonName -Prefix 'IP') }
         $script:AnonMap[$v]
     })
@@ -206,6 +235,10 @@ function Protect-PrivacyText {
     $Text = [regex]::Replace($Text, '\b([\w.-]+)\\([\w.$-]+)\b', {
         param($m)
         $dom = $m.Groups[1].Value; $usr = $m.Groups[2].Value
+        # Bestandteile echter Pfade ("\Microsoft\Office\...", "\Device\HarddiskVolume2")
+        # bleiben strukturell - personenbezogene Segmente setzen spaeter die
+        # Pfad-Segmente-Sauberung (Schritt 4) bzw. das Punkt-Namen-Muster
+        if ($m.Index -gt 0 -and $Text[$m.Index - 1] -eq [char]'\') { return $m.Value }
         if ($pathWords -contains $dom -or $pathWords -contains $usr) { return $m.Value }
         if ($dom -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$' -or $usr -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB)-\d+$') { return $m.Value }
         if (-not $script:AnonMap.ContainsKey($dom)) { $script:AnonMap[$dom] = (New-AnonName -Prefix 'DOMAIN') }
@@ -237,10 +270,42 @@ function Protect-PrivacyText {
         $script:AnonMap[$v]
     })
 
-    # 4) Pfade wiederherstellen (unveraendert - sie enthalten keine personenbezogenen
-    #    Daten mehr, da Schritt 1 bereits Namen ersetzt hat)
+    # 4) Pfade wiederherstellen - personenbezogene Segmente (Benutzerprofile,
+    #    "vorname.nachname"-Ordner, bekannte Werte) werden dabei pseudonymisiert,
+    #    die Pfadstruktur selbst bleibt erhalten (Fix-Befehle bleiben ausfuehrbar)
     foreach ($key in @($script:AnonPathMap.Keys)) {
-        if ($Text.Contains($key)) { $Text = $Text.Replace($key, [string]$script:AnonPathMap[$key]) }
+        $p = [string]$script:AnonPathMap[$key]
+        $seg = @($p -split '\\')
+        $prev = ''
+        for ($i = 0; $i -lt $seg.Count; $i++) {
+            $s = $seg[$i]
+            if ($s -match '^(HOST|USER|DOMAIN|IP|MAC|EMAIL|SID|SERIAL|APP|DB|PROD|THUMB|REPORT)-\d+$') { $prev = $s; continue }
+            $hit = ''
+            # a) Map-Treffer (Hostname, Kontonamen ...) - gross/klein-unabhaengig
+            foreach ($k in @($script:AnonMap.Keys)) {
+                if ($k.Length -ge 2 -and $s.Equals($k, [StringComparison]::OrdinalIgnoreCase)) { $hit = [string]$script:AnonMap[$k]; break }
+            }
+            # b) 8.3-Kurzform wie "ADMINI~1" dem passenden Map-Eintrag zuordnen
+            if (-not $hit -and $s -match '^(.{1,6})~\d+$') {
+                $short = $Matches[1]
+                foreach ($k in @($script:AnonMap.Keys | Sort-Object)) {
+                    if ($k.Length -gt $short.Length -and $k.StartsWith($short, [StringComparison]::OrdinalIgnoreCase)) { $hit = [string]$script:AnonMap[$k]; break }
+                }
+            }
+            # c) Benutzerprofilordner ("C:\Users\<name>\...")
+            if (-not $hit -and $prev -match '^(Users|Benutzer|Documents and Settings)$' -and $s -and $s -notmatch '^(Public|Default|Default User|All Users|desktop\.ini)$') {
+                if (-not $script:AnonMap.ContainsKey($s)) { $script:AnonMap[$s] = (New-AnonName -Prefix 'USER') }
+                $hit = [string]$script:AnonMap[$s]
+            }
+            # d) "vorname.nachname"-Segmente (Dateiendungen bleiben)
+            if (-not $hit -and $s -match '^([A-Za-z][A-Za-z0-9_-]{1,30})\.([A-Za-z][A-Za-z0-9_-]{1,30})$' -and $extBlacklist -notcontains $Matches[2].ToLower()) {
+                if (-not $script:AnonMap.ContainsKey($s)) { $script:AnonMap[$s] = (New-AnonName -Prefix 'USER') }
+                $hit = [string]$script:AnonMap[$s]
+            }
+            if ($hit) { $seg[$i] = $hit; $prev = $hit } else { $prev = $s }
+        }
+        $p = ($seg -join '\')
+        if ($Text.Contains($key)) { $Text = $Text.Replace($key, $p) }
     }
     $script:AnonPathMap = @{}
 
@@ -268,9 +333,11 @@ function Get-AnonymizationNote {
     return @'
 
 > **Privacy note (GDPR):** All host names, user names, domains, IP and MAC addresses,
-> SIDs, e-mail addresses, SQL instance/database names and serial numbers in this document
-> have been replaced with consistent pseudonyms (HOST-01, USER-01, DOMAIN-01, IP-01,
-> SID-01, APP-01, DB-01 ...). Relationships between findings are preserved; no real
-> customer data is included. File/registry paths are kept unchanged.
+> SIDs, e-mail addresses, SQL instance/database names, product IDs, certificate
+> thumbprints, report IDs and serial numbers in this document have been replaced with
+> consistent pseudonyms (HOST-01, USER-01, DOMAIN-01, IP-01, SID-01, APP-01, DB-01,
+> PROD-01, THUMB-01 ...). Relationships between findings are preserved; no real
+> customer data is included. File/registry paths keep their structure so that fix
+> commands remain usable; user names inside paths are pseudonymized.
 '@
 }

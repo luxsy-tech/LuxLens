@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.4.2'
+$script:ToolVersion  = '1.4.3'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
@@ -91,12 +91,23 @@ function Get-CommandSafe {
     return [bool](Get-Command -Name $Name -ErrorAction SilentlyContinue)
 }
 
+function Cut-AtToken {
+    # Schneidet Text an einer Wort-/Token-Grenze ab, damit Namen nicht halb
+    # zerlegt werden (gekuerzte Namen wie "sebastian." entgehen sonst der
+    # Anonymisierung und waeren ein DSGVO-Leck).
+    param([string]$Text, [int]$Max)
+    if ($null -eq $Text -or $Max -le 0 -or $Text.Length -le $Max) { return $Text }
+    $idx = $Text.LastIndexOfAny([char[]]@(' ', "`t", '|', ',', ';', ')', ']'), $Max)
+    if ($idx -lt [int]($Max * 0.5)) { return $Text.Substring(0, $Max) }
+    return $Text.Substring(0, $idx)
+}
+
 function Trunc {
     param([string]$Text, [int]$Max = 400)
     if ($null -eq $Text) { return '' }
     $t = $Text -replace "`r`n", ' | ' -replace "`n", ' | ' -replace "`r", ' | '
     $t = $t.Trim()
-    if ($t.Length -gt $Max) { $t = $t.Substring(0, $Max) + ' [...]' }
+    if ($t.Length -gt $Max) { $t = (Cut-AtToken -Text $t -Max $Max) + ' [...]' }
     return $t
 }
 
@@ -228,7 +239,7 @@ function Save-Raw {
     )
     if (-not $script:Ctx -or -not $script:Ctx.RawDir) { return $null }
     if ($TruncateChars -gt 0 -and $Content.Length -gt $TruncateChars) {
-        $Content = $Content.Substring(0, $TruncateChars) + "`r`n[... truncated ...]"
+        $Content = (Cut-AtToken -Text $Content -Max $TruncateChars) + "`r`n[... truncated ...]"
     }
     $dir = $script:Ctx.RawDir
     if ($SubDir) { $dir = Join-Path $script:Ctx.RawDir $SubDir }
@@ -303,7 +314,7 @@ function Invoke-External {
     if ($r.Error -and $r.Error -ne 'TIMEOUT') { $text += "`r`n--- STDERR ---`r`n" + $r.Error }
     if ($r.TimedOut) { $text += "`r`n--- TIMEOUT nach $TimeoutSec s ---" }
     if ($TruncateChars -gt 0 -and $text.Length -gt $TruncateChars) {
-        $text = $text.Substring(0, $TruncateChars) + "`r`n[... truncated ...]"
+        $text = (Cut-AtToken -Text $text -Max $TruncateChars) + "`r`n[... truncated ...]"
     }
     Save-Raw -Name $Name -Content $text -SubDir $SubDir | Out-Null
     return $text
@@ -612,7 +623,7 @@ function Write-AiReport {
         try { $content = Get-Content -LiteralPath $r.Path -Raw -ErrorAction Stop } catch { }
         if ($content) {
             $preview = $content
-            if ($preview.Length -gt 2500) { $preview = $preview.Substring(0, 2500) + "`r`n[... truncated ...]" }
+            if ($preview.Length -gt 2500) { $preview = (Cut-AtToken -Text $preview -Max 2500) + "`r`n[... truncated ...]" }
             [void]$sb.AppendLine(('#### {0}' -f ($r.SubDir + '/' + $r.Name).TrimStart('/')))
             [void]$sb.AppendLine('')
             [void]$sb.AppendLine('```')

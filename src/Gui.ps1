@@ -527,6 +527,46 @@ function Refresh-FindingGrid {
     $g.lblResultCount.Text = ("Matches: {0} of {1}" -f $shown, @($script:GuiState.AllFindings).Count)
 }
 
+function Add-PerfActivity {
+    # Sichtbares Aktivitaetsprotokoll im Performance-Reiter: Jede Aktion wird
+    # mit Zeitstempel protokolliert - der User sieht sofort, dass etwas passiert
+    param([string]$Message, [string]$Level = 'Info')
+    $g = $script:GuiState.Controls
+    $icon = switch ($Level) { 'Ok' { '[ OK ]' } 'Warn' { '[WARN]' } 'Error' { '[ERR ]' } 'Busy' { '[ .. ]' } default { '[ -- ]' } }
+    $line = ('{0}  {1}  {2}' -f (Get-Date).ToString('HH:mm:ss'), $icon, $Message)
+    if ($g.txtPerfLog) {
+        $g.txtPerfLog.AppendText($line + "`r`n")
+        $g.txtPerfLog.SelectionStart = $g.txtPerfLog.TextLength
+        $g.txtPerfLog.ScrollToCaret()
+    }
+    $color = switch ($Level) {
+        'Ok'    { [System.Drawing.Color]::FromArgb(105, 219, 124) }
+        'Warn'  { $script:Theme.Amber }
+        'Error' { [System.Drawing.Color]::FromArgb(255, 107, 107) }
+        'Busy'  { $script:Theme.AccentSoft }
+        default { $script:Theme.TextDim }
+    }
+    if ($g.lblPerfStatus) {
+        $g.lblPerfStatus.Text = $Message
+        $g.lblPerfStatus.ForeColor = $color
+    }
+    if ($g.lblPerfDot) { $g.lblPerfDot.ForeColor = $color }
+}
+
+function Set-PerfBusy {
+    # Waehrend einer Aktion: Waechser-Cursor, Buttons gesperrt, Statuszeile sichtbar
+    param([bool]$Busy, [string]$Message = '')
+    $g = $script:GuiState.Controls
+    foreach ($b in @($script:GuiState.PerfActionButtons)) {
+        if ($b) { $b.Enabled = -not $Busy }
+    }
+    if ($g.btnPerfRefresh) { $g.btnPerfRefresh.Enabled = -not $Busy }
+    $frm = [System.Windows.Forms.Form]::ActiveForm
+    if ($frm) { $frm.UseWaitCursor = $Busy }
+    if ($Message) { Add-PerfActivity -Message $Message -Level $(if ($Busy) { 'Busy' } else { 'Ok' }) }
+    [System.Windows.Forms.Application]::DoEvents()
+}
+
 function Update-PerformanceState {
     $g = $script:GuiState.Controls
     if (-not $g.perfList) { return }
@@ -1230,14 +1270,22 @@ function Show-LuxLensGui {
     [void]$layoutPerf.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
     $tabPerf.Controls.Add($layoutPerf)
 
-    # Linke Seite: aktueller Zustand
+    # Linke Spalte: aktueller Zustand + Aktivitaetsprotokoll
+    $pnlPerfLeft = New-Object System.Windows.Forms.TableLayoutPanel
+    $pnlPerfLeft.Dock = 'Fill'
+    $pnlPerfLeft.ColumnCount = 1
+    $pnlPerfLeft.RowCount = 2
+    [void]$pnlPerfLeft.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 56)))
+    [void]$pnlPerfLeft.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 44)))
+    $layoutPerf.Controls.Add($pnlPerfLeft, 0, 0)
+
     $grpPerfState = New-Object System.Windows.Forms.GroupBox
     $grpPerfState.Text = '  Current State  '
     $grpPerfState.Dock = 'Fill'
     $grpPerfState.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
     $grpPerfState.ForeColor = $script:Theme.TextDim
     $grpPerfState.Margin = New-Object System.Windows.Forms.Padding(0, 2, 6, 2)
-    $layoutPerf.Controls.Add($grpPerfState, 0, 0)
+    $pnlPerfLeft.Controls.Add($grpPerfState, 0, 0)
 
     $perfList = New-Object System.Windows.Forms.ListView
     $perfList.Dock = 'Fill'
@@ -1267,6 +1315,43 @@ function Show-LuxLensGui {
     $lblPerfHint.ForeColor = $script:Theme.TextMuted
     $pnlPerfBottom.Controls.Add($lblPerfHint)
 
+    # Aktivitaetsprotokoll: hier sieht der User auf einen Blick, was passiert ist
+    $grpPerfLog = New-Object System.Windows.Forms.GroupBox
+    $grpPerfLog.Text = '  Activity Log  '
+    $grpPerfLog.Dock = 'Fill'
+    $grpPerfLog.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
+    $grpPerfLog.ForeColor = $script:Theme.TextDim
+    $grpPerfLog.Margin = New-Object System.Windows.Forms.Padding(0, 2, 6, 2)
+    $pnlPerfLeft.Controls.Add($grpPerfLog, 0, 1)
+
+    $txtPerfLog = New-Object System.Windows.Forms.TextBox
+    $txtPerfLog.Multiline = $true
+    $txtPerfLog.ReadOnly = $true
+    $txtPerfLog.ScrollBars = 'Vertical'
+    $txtPerfLog.Dock = 'Fill'
+    $txtPerfLog.BackColor = $script:Theme.BgInput
+    $txtPerfLog.ForeColor = $script:Theme.Text
+    $txtPerfLog.BorderStyle = 'FixedSingle'
+    $txtPerfLog.Font = New-Object System.Drawing.Font('Consolas', 9)
+    $grpPerfLog.Controls.Add($txtPerfLog)
+
+    $pnlPerfLogBottom = New-Object System.Windows.Forms.FlowLayoutPanel
+    $pnlPerfLogBottom.Dock = 'Bottom'
+    $pnlPerfLogBottom.Height = 38
+    $pnlPerfLogBottom.Padding = New-Object System.Windows.Forms.Padding(2, 5, 2, 2)
+    $pnlPerfLogBottom.WrapContents = $false
+    $grpPerfLog.Controls.Add($pnlPerfLogBottom)
+
+    $btnPerfLogClear = New-GuiButton 'Clear Log' 110 26 'Secondary'
+    $btnPerfLogClear.Add_Click({ param($sender, $e) $script:GuiState.Controls.txtPerfLog.Clear() })
+    $pnlPerfLogBottom.Controls.Add($btnPerfLogClear)
+
+    $lblPerfLogHint = New-Object System.Windows.Forms.Label
+    $lblPerfLogHint.Text = 'Every action is logged here with time and result.'
+    $lblPerfLogHint.Size = New-Object System.Drawing.Size(320, 24)
+    $lblPerfLogHint.ForeColor = $script:Theme.TextMuted
+    $pnlPerfLogBottom.Controls.Add($lblPerfLogHint)
+
     # Rechte Seite: Settings-Karten
     $pnlPerfActions = New-Object System.Windows.Forms.FlowLayoutPanel
     $pnlPerfActions.Dock = 'Fill'
@@ -1282,6 +1367,33 @@ function Show-LuxLensGui {
     $lblPerfTop.Size = New-Object System.Drawing.Size(620, 30)
     $lblPerfTop.ForeColor = $script:Theme.TextMuted
     $pnlPerfActions.Controls.Add($lblPerfTop)
+
+    # Statusleiste: zeigt auf einen Blick, was gerade passiert
+    $cardStatus = New-Object System.Windows.Forms.Panel
+    $cardStatus.Size = New-Object System.Drawing.Size(620, 36)
+    $cardStatus.BackColor = $script:Theme.BgCard
+    $cardStatus.BorderStyle = 'FixedSingle'
+    $cardStatus.Margin = New-Object System.Windows.Forms.Padding(4, 2, 4, 2)
+    $lblPerfDot = New-Object System.Windows.Forms.Label
+    $lblPerfDot.Text = [string][char]0x25CF
+    $lblPerfDot.UseMnemonic = $false
+    $lblPerfDot.Font = New-Object System.Drawing.Font('Segoe UI', 13)
+    $lblPerfDot.Location = New-Object System.Drawing.Point(12, 3)
+    $lblPerfDot.Size = New-Object System.Drawing.Size(24, 28)
+    $lblPerfDot.ForeColor = [System.Drawing.Color]::FromArgb(105, 219, 124)
+    $cardStatus.Controls.Add($lblPerfDot)
+    $lblPerfStatus = New-Object System.Windows.Forms.Label
+    $lblPerfStatus.Text = 'Ready - every action is confirmed first and logged on the left.'
+    $lblPerfStatus.UseMnemonic = $false
+    $lblPerfStatus.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
+    $lblPerfStatus.Location = New-Object System.Drawing.Point(38, 8)
+    $lblPerfStatus.Size = New-Object System.Drawing.Size(568, 20)
+    $lblPerfStatus.ForeColor = $script:Theme.TextDim
+    $cardStatus.Controls.Add($lblPerfStatus)
+    $pnlPerfActions.Controls.Add($cardStatus)
+
+    # Alle Aktionsbuttons merken (fuer den Sperr-Zustand waehrend einer Aktion)
+    $script:GuiState.PerfActionButtons = New-Object System.Collections.ArrayList
 
     # ---- Live utilization monitor
     $cardMon = New-Object System.Windows.Forms.Panel
@@ -1406,7 +1518,7 @@ function Show-LuxLensGui {
     )
 
     foreach ($cardDef in $perfCards) {
-        $isPackage = ($cardDef.Title -like 'Paket:*')
+        $isPackage = ($cardDef.Title -like 'Package:*')
         $card = New-Object System.Windows.Forms.Panel
         $card.Size = New-Object System.Drawing.Size(620, 104)
         $card.BorderStyle = 'FixedSingle'
@@ -1457,34 +1569,45 @@ function Show-LuxLensGui {
                             New-Item -ItemType Directory -Path $script:GuiState.PerfBackupRoot -Force | Out-Null
                         }
                         explorer.exe $script:GuiState.PerfBackupRoot
+                        Add-PerfActivity ("Backup folder opened: {0}" -f $script:GuiState.PerfBackupRoot) 'Info'
                         return
                     }
                     'Backup' {
+                        Set-PerfBusy $true 'Creating a settings backup ...'
                         try {
                             $dir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason 'manual'
-                            [System.Windows.Forms.MessageBox]::Show(("Backup created:`n{0}" -f $dir), 'Performance', 'OK', 'Information') | Out-Null
+                            Add-PerfActivity ("Backup created: {0}" -f $dir) 'Ok'
                             $g.statusLabel.Text = ("Performance backup created: {0}" -f $dir)
                         } catch {
+                            Add-PerfActivity ("Backup failed: {0}" -f $_.Exception.Message) 'Error'
                             [System.Windows.Forms.MessageBox]::Show(("Backup failed: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
                         }
+                        Set-PerfBusy $false
                         return
                     }
                     'RestoreLast' {
                         $latest = Get-ChildItem -Path $script:GuiState.PerfBackupRoot -Directory -Filter 'Backup_*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
                         if (-not $latest) {
+                            Add-PerfActivity 'Restore: no performance backup exists yet.' 'Warn'
                             [System.Windows.Forms.MessageBox]::Show('No performance backup exists yet.', 'Performance', 'OK', 'Information') | Out-Null
                             return
                         }
                         $confirm = [System.Windows.Forms.MessageBox]::Show(("Do you want to restore the settings from the following backup?`n`n{0}`n`ncreated: {1}" -f $latest.FullName, $latest.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')), 'Performance', 'YesNo', 'Confirm')
-                        if ($confirm -ne 'Yes') { return }
+                        if ($confirm -ne 'Yes') {
+                            Add-PerfActivity 'Restore cancelled.' 'Info'
+                            return
+                        }
+                        Set-PerfBusy $true ("Restoring backup from {0} ..." -f $latest.CreationTime.ToString('yyyy-MM-dd HH:mm'))
                         try {
                             $log = Restore-PerformanceBackup -BackupDir $latest.FullName
-                            [System.Windows.Forms.MessageBox]::Show(("Restored from:`n{0}`n`n{1}" -f $latest.FullName, $log), 'Performance', 'OK', 'Information') | Out-Null
+                            Add-PerfActivity ("Restore finished: {0}" -f (($log -replace "`r?`n", ' | '))) 'Ok'
                             $g.statusLabel.Text = 'Performance settings restored.'
                         } catch {
+                            Add-PerfActivity ("Restore failed: {0}" -f $_.Exception.Message) 'Error'
                             [System.Windows.Forms.MessageBox]::Show(("Restore failed: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
                             $g.statusLabel.Text = 'Restore failed'
                         }
+                        Set-PerfBusy $false
                         Update-PerformanceState
                         return
                     }
@@ -1493,28 +1616,37 @@ function Show-LuxLensGui {
                 # --- Normale Settingsaenderung: bestaetigen, automatisch sichern, anwenden ---
                 $msg = ("Do you want to apply the following setting?`n`n{0}: {1}`n`n{2}`n`nA backup is created automatically before the change." -f $act.Card, $act.Text, $act.Desc)
                 $confirm = [System.Windows.Forms.MessageBox]::Show($msg, 'Performance', 'YesNo', 'Confirm')
-                if ($confirm -ne 'Yes') { return }
-                $g.statusLabel.Text = ("Setting: {0} -> {1}" -f $act.Card, $act.Text)
+                if ($confirm -ne 'Yes') {
+                    Add-PerfActivity ("Cancelled: {0} -> {1}" -f $act.Card, $act.Text) 'Info'
+                    return
+                }
 
-                $backupInfo = ''
+                Set-PerfBusy $true ("Running: {0} -> {1} ..." -f $act.Card, $act.Text)
+                $g.statusLabel.Text = ("Setting: {0} -> {1}" -f $act.Card, $act.Text)
+                $sw = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
                     $autoDir = New-PerformanceBackup -BackupRoot $script:GuiState.PerfBackupRoot -Reason ("automatisch vor: " + $act.Card) -Quiet
-                    $backupInfo = ("`n`nBackup before the change: {0}" -f $autoDir)
+                    Add-PerfActivity ("Automatic backup before the change: {0}" -f $autoDir) 'Info'
                 } catch {
-                    $backupInfo = "`n`n(Note: automatic backup could not be created)"
+                    Add-PerfActivity 'Automatic backup could not be created (continuing without it).' 'Warn'
                 }
 
                 try {
                     $result = Invoke-PerformanceAction -Key $act.Key -Value $act.Value
-                    [System.Windows.Forms.MessageBox]::Show(($result + $backupInfo), 'Performance', 'OK', 'Information') | Out-Null
+                    $sw.Stop()
+                    Add-PerfActivity ("Done ({0:N1} s): {1} -> {2} - {3}" -f $sw.Elapsed.TotalSeconds, $act.Card, $act.Text, (($result -replace "`r?`n", ' | '))) 'Ok'
                     $g.statusLabel.Text = ("Applied: {0} -> {1}" -f $act.Card, $act.Text)
                 } catch {
-                    [System.Windows.Forms.MessageBox]::Show(("Fehler: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
+                    $sw.Stop()
+                    Add-PerfActivity ("Failed ({0:N1} s): {1} -> {2} - {3}" -f $sw.Elapsed.TotalSeconds, $act.Card, $act.Text, $_.Exception.Message) 'Error'
+                    [System.Windows.Forms.MessageBox]::Show(("Error: {0}" -f $_.Exception.Message), 'Performance', 'OK', 'Error') | Out-Null
                     $g.statusLabel.Text = 'Performance change failed'
                 }
+                Set-PerfBusy $false
                 Update-PerformanceState
             })
             $card.Controls.Add($btn)
+            [void]$script:GuiState.PerfActionButtons.Add($btn)
             $x += ($btnWidths[$i] + 6)
             $i++
         }
@@ -1663,6 +1795,9 @@ function Show-LuxLensGui {
     $c.perfList = $perfList
     $c.btnPerfRefresh = $btnPerfRefresh
     $c.statusLabel = $statusLabel
+    $c.txtPerfLog = $txtPerfLog
+    $c.lblPerfStatus = $lblPerfStatus
+    $c.lblPerfDot = $lblPerfDot
 
     # --------------------------------------------------------- Event-Handler
     $cmbFilter.Add_SelectedIndexChanged({ param($sender, $e) Refresh-FindingGrid })
@@ -1676,6 +1811,7 @@ function Show-LuxLensGui {
             if (-not $script:GuiState.PerfLoaded) {
                 $script:GuiState.PerfLoaded = $true
                 Update-PerformanceState
+                Add-PerfActivity 'Performance tab ready - all actions are logged here.' 'Info'
             }
             Start-LuxSampler
             if ($g.monitorTimer) { $g.monitorTimer.Start() }

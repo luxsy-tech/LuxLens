@@ -780,7 +780,8 @@ function Show-LuxLensGui {
         @{ K = 'Network';   T = 'Network & Firewall' },
         @{ K = 'Storage';   T = 'Storage & Backup' },
         @{ K = 'Security';  T = 'Security' },
-        @{ K = 'Tasks';     T = 'Services & Scheduled Tasks' }
+        @{ K = 'Tasks';     T = 'Services & Scheduled Tasks' },
+        @{ K = 'Perf';      T = 'Performance Diagnosis' }
     )
     $y = 48
     foreach ($s in $scopeDefs) {
@@ -788,7 +789,7 @@ function Show-LuxLensGui {
         $chk.Text = $s.T
         $chk.UseMnemonic = $false
         $chk.Location = New-Object System.Drawing.Point(22, $y)
-        $chk.Size = New-Object System.Drawing.Size(280, 22)
+        $chk.Size = New-Object System.Drawing.Size(280, 20)
         $chk.Checked = $false
         $chk.ForeColor = $script:Theme.Text
         $chk.Name = ('chk' + $s.K)
@@ -801,13 +802,13 @@ function Show-LuxLensGui {
                 $script:GuiState.Controls.chkAll.Checked = $false
             }
         })
-        $y += 23
+        $y += 21
     }
 
     $chkAll.Add_CheckedChanged({
         param($sender, $e)
         if ($sender.Checked) {
-            foreach ($k in @('System', 'EventLog', 'AD', 'RDP', 'SQL', 'SAP', 'Network', 'Storage', 'Security', 'Tasks')) {
+            foreach ($k in @('System', 'EventLog', 'AD', 'RDP', 'SQL', 'SAP', 'Network', 'Storage', 'Security', 'Tasks', 'Perf')) {
                 $c = $script:GuiState.Controls[('chk' + $k)]
                 if ($c -and $c.Checked) { $c.Checked = $false }
             }
@@ -1712,7 +1713,7 @@ function Show-LuxLensGui {
         if ($g.chkAll.Checked) {
             $scopes = @('All')
         } else {
-            foreach ($k in @('System', 'EventLog', 'AD', 'RDP', 'SQL', 'SAP', 'Network', 'Storage', 'Security', 'Tasks')) {
+            foreach ($k in @('System', 'EventLog', 'AD', 'RDP', 'SQL', 'SAP', 'Network', 'Storage', 'Security', 'Tasks', 'Perf')) {
                 $cb = $g[('chk' + $k)]
                 if ($cb -and $cb.Checked) { $scopes += $k }
             }

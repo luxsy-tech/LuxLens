@@ -21,6 +21,7 @@ $parts = @(
     'Runner.ps1',
     'Anonymize.ps1',
     'Performance.ps1',
+    'Checks.PerfDiag.ps1',
     'Checks.DeepSystem.ps1',
     'Checks.DeepNetwork.ps1',
     'Checks.DeepStorage.ps1',

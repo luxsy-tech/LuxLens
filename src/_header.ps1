@@ -51,7 +51,7 @@
 param(
     [switch]$Cli,
 
-    [ValidateSet('All','System','EventLog','AD','ActiveDirectory','RDP','RDS','SQL','SAP','Network','Storage','Security','Tasks')]
+    [ValidateSet('All','System','EventLog','AD','ActiveDirectory','RDP','RDS','SQL','SAP','Network','Storage','Security','Tasks','Perf')]
     [string[]]$Scope = @('All'),
 
     [int]$EventDays = 7,

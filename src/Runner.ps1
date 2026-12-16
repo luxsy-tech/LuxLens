@@ -98,6 +98,7 @@ function Start-LuxLensAnalysis {
     if ($runStorage = $runAll -or ($Scope -contains 'Storage'))   { Invoke-StorageChecks }
     if ($runSec     = $runAll -or ($Scope -contains 'Security'))  { Invoke-SecurityChecks }
     if ($runTasks   = $runAll -or ($Scope -contains 'Tasks'))     { Invoke-TasksServicesChecks }
+    if ($runPerf    = $runAll -or ($Scope -contains 'Perf'))      { Invoke-PerfDiagChecks }
 
     # Deep Scan: erweiterte Analysen (optional - Laufzeit laenger)
     if ($Deep) {

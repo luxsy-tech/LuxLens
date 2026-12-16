@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.4.0'
+$script:ToolVersion  = '1.4.1'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
@@ -646,13 +646,24 @@ function Write-AiReport {
     [void]$sb.AppendLine('You are an experienced Windows server administrator (AD/domain, RDP/RDS, SQL Server, SAP Business One).')
     [void]$sb.AppendLine('Analyze the analysis report of a Windows server above:')
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('1. List ALL CRITICAL/HIGH/MEDIUM problems prioritized by urgency.')
-    [void]$sb.AppendLine('2. Give a short root-cause hypothesis for each problem based on the evidence.')
-    [void]$sb.AppendLine('3. Create a concrete repair plan with exact PowerShell commands (step by step, safe, reversible).')
-    [void]$sb.AppendLine('4. Identify connections between findings (e.g. time drift -> Kerberos errors -> RDP login failure).')
-    [void]$sb.AppendLine('5. Point out missing information that is needed for further troubleshooting,')
+    [void]$sb.AppendLine('Data protection note: names and addresses may be pseudonyms (HOST-01, USER-01,')
+    [void]$sb.AppendLine('DOMAIN-01, IP-01 ...). Treat them as placeholders for the real values - never try')
+    [void]$sb.AppendLine('to resolve them and never invent real-looking names in your answer.')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('1. Start with the "Performance verdict" (category Performance) if present - it')
+    [void]$sb.AppendLine('   answers WHY the system feels slow for users. Treat it as the lead finding.')
+    [void]$sb.AppendLine('2. List ALL CRITICAL/HIGH/MEDIUM problems prioritized by urgency. For user-facing')
+    [void]$sb.AppendLine('   slowness: performance findings first, then security and availability.')
+    [void]$sb.AppendLine('3. Give a short root-cause hypothesis for each problem based on the evidence.')
+    [void]$sb.AppendLine('4. Create a concrete repair plan with exact PowerShell commands (step by step, safe, reversible).')
+    [void]$sb.AppendLine('5. Identify connections between findings (e.g. time drift -> Kerberos errors -> RDP')
+    [void]$sb.AppendLine('   login failure; disk latency -> slow logons and slow SQL) and address root causes')
+    [void]$sb.AppendLine('   before symptoms.')
+    [void]$sb.AppendLine('6. Use the Deep Scan findings (category DeepScan) and the measurement evidence as')
+    [void]$sb.AppendLine('   supporting depth; quote measured numbers when arguing.')
+    [void]$sb.AppendLine('7. Point out missing information that is needed for further troubleshooting,')
     [void]$sb.AppendLine('   and name the exact command/file that is required for it.')
-    [void]$sb.AppendLine('6. Answer in English. Format as a table: Priority | Problem | Cause | Action | Command.')
+    [void]$sb.AppendLine('8. Answer in English. Format as a table: Priority | Problem | Cause | Action | Command.')
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine('If more raw data is needed: see appendix "Raw Data" and the RawExports\ folder.')
     [void]$sb.AppendLine('```')

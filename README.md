@@ -43,16 +43,26 @@ You are an experienced Windows server administrator (AD/domain controller, RDP/R
 SQL Server, SAP Business One). The attachment is an automatic analysis report of a
 Windows server (LuxLens_AI-Log.md).
 
+Data protection note: names and addresses are pseudonyms (HOST-01, USER-01,
+DOMAIN-01, IP-01 ...). Treat them as placeholders for the real values - never try to
+resolve them and never invent real-looking names in your answer.
+
 Work as follows:
-1. List ALL CRITICAL/HIGH/MEDIUM problems, prioritized by urgency.
-2. For each problem give a short root-cause hypothesis based on the evidence in the report.
-3. Create a concrete repair plan with exact PowerShell commands
+1. Start with the "Performance verdict" (category Performance) if present - it answers
+   WHY the system feels slow for users. Treat it as the lead finding.
+2. List ALL CRITICAL/HIGH/MEDIUM problems, prioritized by urgency. For user-facing
+   slowness: performance findings first, then security and availability.
+3. For each problem give a short root-cause hypothesis based on the evidence in the report.
+4. Create a concrete repair plan with exact PowerShell commands
    (step by step, safe, reversible).
-4. Identify connections between findings (e.g. time drift -> Kerberos errors
-   -> RDP logon failure) and address root causes before symptoms.
-5. Point out any information you still need for further troubleshooting,
+5. Identify connections between findings (e.g. time drift -> Kerberos errors -> RDP
+   logon failure; disk latency -> slow logons and slow SQL) and address root causes
+   before symptoms.
+6. Use the Deep Scan findings (category DeepScan) and the measurement evidence as
+   supporting depth; quote measured numbers when arguing.
+7. Point out any information you still need for further troubleshooting,
    and name the exact command or file you would need for it.
-6. Answer in English as a table: Priority | Problem | Cause | Action | Command.
+8. Answer in English as a table: Priority | Problem | Cause | Action | Command.
 ```
 
 > **Tip:** The first round works even without this prompt – the report already contains a

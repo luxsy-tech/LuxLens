@@ -26,7 +26,7 @@ Invoke-ps2exe `
     -description 'Windows Diagnose & Reparatur' `
     -product 'LuxLens' `
     -company 'LuxLens' `
-    -version '1.4.0.0' `
+    -version '1.4.1.0' `
     -copyright 'LuxLens 1.4' `
     -Verbose:$false | Out-Null
 

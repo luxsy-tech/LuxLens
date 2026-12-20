@@ -7,7 +7,7 @@
 $script:Findings     = New-Object System.Collections.ArrayList
 $script:RawFiles     = New-Object System.Collections.ArrayList
 $script:CheckResults = New-Object System.Collections.ArrayList
-$script:ToolVersion  = '1.5.1'
+$script:ToolVersion  = '1.5.2'
 $script:WanLiveLog   = $null   # live log file for the GUI
 $script:WanLiveJsonl = $null   # live findings file (JSONL) for the GUI
 
@@ -551,7 +551,7 @@ function Write-AiReport {
     [void]$sb.AppendLine(('| Domain/Workgroup | {0} ({1}) |' -f $c.Domain, $c.DomainRoleName))
     [void]$sb.AppendLine(('| Operating System | {0} (Build {1}) |' -f $c.OS, $c.BuildNumber))
     [void]$sb.AppendLine(('| Installed on | {0} |' -f $c.OSInstallDate))
-    [void]$sb.AppendLine(('| Last Boot | {0} (vor {1} Tagen) |' -f $c.LastBoot.ToString('yyyy-MM-dd HH:mm:ss'), $c.UptimeDays))
+    [void]$sb.AppendLine(('| Last Boot | {0} ({1} days ago) |' -f $c.LastBoot.ToString('yyyy-MM-dd HH:mm:ss'), $c.UptimeDays))
     [void]$sb.AppendLine(('| Hardware | {0} {1} |' -f $c.Manufacturer, $c.Model))
     [void]$sb.AppendLine(('| CPU | {0} ({1} Kerne / {2} Threads) |' -f $c.CPU, $c.CPUCores, $c.CPULogical))
     [void]$sb.AppendLine(('| Total RAM | {0} GB |' -f $c.TotalRAM_GB))

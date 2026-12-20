@@ -40,18 +40,53 @@ function Test-DomainJoin {
     }
 
     # Anmeldeserver / DC-Connectivity
-    $nl = Invoke-Native -FilePath 'nltest.exe' -Arguments @('/dsgetdc:', $script:Ctx.Domain) -TimeoutSec 30
-    Save-Raw -Name 'AD_Nltest_dsgetdc' -Content $nl.Output -SubDir 'Commands' | Out-Null
-    if ($nl.ExitCode -eq 0) {
+    # WICHTIG: /dsgetdc:<domain> muss als EIN Argument uebergeben werden. Bei zwei
+    # Argumenten zeigt nltest nur den Hilfetest an - der Check schlug dadurch
+    # IMMER fehl ("kein DC erreichbar"), unabhaengig vom echten Zustand.
+    $dc = $null
+    if ($script:Ctx.Domain) {
+        for ($try = 1; $try -le 3; $try++) {
+            $dc = Invoke-Native -FilePath 'nltest.exe' -Arguments @('/dsgetdc:{0}' -f $script:Ctx.Domain) -TimeoutSec 30
+            if ($dc.ExitCode -eq 0) { break }
+            # direkt nach einem Neustart braucht Netlogon/DNS oft einen Moment
+            if ($try -lt 3) { Start-Sleep -Seconds 5 }
+        }
+    }
+    Save-Raw -Name 'AD_Nltest_dsgetdc' -Content $(if ($dc) { ($dc.Output + "`r`n" + $dc.Error).Trim() } else { 'not run (no domain name known)' }) -SubDir 'Commands' | Out-Null
+    if ($dc -and $dc.ExitCode -eq 0) {
         Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'OK' `
             -Title 'Domain controller reachability OK (nltest /dsgetdc)' `
-            -Evidence (Trunc $nl.Output 400) | Out-Null
+            -Evidence (Trunc $dc.Output 400) | Out-Null
     } else {
-        Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'HIGH' `
-            -Title 'No domain controller reachable (nltest /dsgetdc fails)' `
-            -Evidence (Trunc ($nl.Output + ' ' + $nl.Error) 400) `
-            -Recommendation 'Check DNS configuration, network and DC availability.' `
-            -FixCommands @("nltest.exe /dsgetdc:$($script:Ctx.Domain) /force", "Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.$($script:Ctx.Domain)' -Type SRV") | Out-Null
+        # Gegenprobe DNS: sind DCs registriert, dann ist es meist nur ein
+        # Zeitpunkt-Problem (z.B. kurz nach dem Neustart) und kein echter Ausfall
+        $srvOk = $false
+        try {
+            if (Resolve-DnsName -Name ('_ldap._tcp.dc._msdcs.{0}' -f $script:Ctx.Domain) -Type SRV -ErrorAction Stop) { $srvOk = $true }
+        } catch { }
+        $bootNote = ''
+        try {
+            $upMin = [int]((Get-Date) - $script:Ctx.LastBoot).TotalMinutes
+            if ($upMin -ge 0 -and $upMin -lt 10) {
+                $bootNote = (" The system was restarted {0} minutes ago - directly after a reboot DC discovery can fail briefly." -f $upMin)
+            }
+        } catch { }
+        $ev = (Trunc (($dc.Output + ' ' + $dc.Error).Trim()) 400)
+        if ($srvOk) {
+            Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'MEDIUM' `
+                -Title 'DC discovery via nltest failed (DNS still knows domain controllers)' `
+                -Evidence $ev `
+                -Detail ("The DNS SRV records for _ldap._tcp.dc._msdcs.{0} resolve, so domain controllers exist and are registered.{1}" -f $script:Ctx.Domain, $bootNote) `
+                -Recommendation 'Usually a temporary condition (e.g. right after a reboot) - re-run the analysis. Otherwise check the DNS client configuration and network access to the DC.' `
+                -FixCommands @("nltest.exe /dsgetdc:$($script:Ctx.Domain) /force", "Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.$($script:Ctx.Domain)' -Type SRV") | Out-Null
+        } else {
+            Add-Finding -Category 'ActiveDirectory' -Id 'AD-JOIN-002' -Severity 'HIGH' `
+                -Title 'No domain controller reachable (nltest /dsgetdc fails)' `
+                -Evidence $ev `
+                -Detail ("nltest could not find a domain controller for {0}.{1}" -f $script:Ctx.Domain, $bootNote) `
+                -Recommendation 'Check DNS configuration, network and DC availability.' `
+                -FixCommands @("nltest.exe /dsgetdc:$($script:Ctx.Domain) /force", "Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.$($script:Ctx.Domain)' -Type SRV") | Out-Null
+        }
     }
 }
 

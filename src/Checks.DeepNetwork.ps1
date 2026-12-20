@@ -12,7 +12,8 @@ function Test-DeepLatency {
         }
     } catch { }
     if ($script:Ctx.PartOfDomain) {
-        $nl = Invoke-Native -FilePath 'nltest.exe' -Arguments @('/dsgetdc:', $script:Ctx.Domain) -TimeoutSec 20
+        # /dsgetdc:<domain> als EIN Argument - sonst zeigt nltest nur den Hilfetest
+        $nl = Invoke-Native -FilePath 'nltest.exe' -Arguments @('/dsgetdc:{0}' -f $script:Ctx.Domain) -TimeoutSec 20
         if ($nl.Output -match '\\\\\\(\S+)') { $targets += $Matches[1] }
     }
     $targets = @($targets | Where-Object { $_ } | Select-Object -Unique | Select-Object -First 4)
